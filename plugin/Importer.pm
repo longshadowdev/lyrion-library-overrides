@@ -36,8 +36,10 @@ sub startScan {
 
 	my $overrides = Plugins::MergeArtists::Overrides->all;
 
-	if (my $count = scalar keys %$overrides) {
-		my $progress = Slim::Utils::Progress->new({
+	my $count = scalar keys %$overrides;
+
+	if ($count || Plugins::MergeArtists::Overrides->ignoreSortTags) {
+		my $progress = $count && Slim::Utils::Progress->new({
 			type  => 'importer',
 			name  => 'plugin_mergeartists',
 			total => $count,
@@ -47,7 +49,7 @@ sub startScan {
 
 		my $changed = Plugins::MergeArtists::Apply->applyAll($overrides, $progress);
 
-		$progress->final;
+		$progress->final if $progress;
 		Slim::Schema->forceCommit;
 
 		main::INFOLOG && $log->is_info && $log->info("Re-applied $count override(s), $changed album(s) changed");

@@ -22,7 +22,18 @@ use Slim::Utils::Prefs;
 
 my $prefs = preferences('plugin.mergeartists');
 
-$prefs->init({ overrides => {} });
+$prefs->init({ overrides => {}, ignoreSortTags => 0 });
+
+# Sort artists by their shown name instead of ALBUMARTISTSORT/ARTISTSORT tags.
+sub ignoreSortTags {
+	return $prefs->get('ignoreSortTags') ? 1 : 0;
+}
+
+sub setIgnoreSortTags {
+	my ($class, $on) = @_;
+	$prefs->set(ignoreSortTags => $on ? 1 : 0);
+	_flush();
+}
 
 sub all {
 	return $prefs->get('overrides') || {};

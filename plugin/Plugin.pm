@@ -239,6 +239,18 @@ sub reapplyAll {
 	return $changed || 0;
 }
 
+sub resetSortNames {
+	my $changed = eval { Plugins::MergeArtists::Apply->resetSortNames };
+	if ($@) {
+		$log->error("Resetting sort names failed: $@");
+		return 0;
+	}
+
+	_libraryChanged() if $changed;
+
+	return $changed || 0;
+}
+
 sub _libraryChanged {
 	Slim::Schema->forceCommit;
 	Slim::Schema->wipeCaches;

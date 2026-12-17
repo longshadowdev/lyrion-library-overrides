@@ -21,6 +21,8 @@ use Slim::Schema;
 use Slim::Utils::Log;
 use Slim::Utils::Text;
 
+use Plugins::MergeArtists::Overrides;
+
 use constant ROLES    => (1, 5, 6);    # ARTIST, ALBUMARTIST, TRACKARTIST
 use constant ROLE_SQL => join(',', ROLES);
 
@@ -371,6 +373,40 @@ sub applyAll {
 
 		$changed += $class->hideIfEmpty(@originalIds);
 	}
+
+	$changed += $class->resetSortNames if Plugins::MergeArtists::Overrides->ignoreSortTags;
+
+	return $changed;
+}
+
+# Set every artist's sort name (contributors.namesort) to its shown name, the
+# way LMS computes it when a file has no ALBUMARTISTSORT/ARTISTSORT tag
+# (upper case, leading articles from Settings → Ignored Articles dropped).
+# Returns the number of artists changed.
+sub resetSortNames {
+	my ($class) = @_;
+
+	my $dbh  = dbh;
+	my $rows = $dbh->selectall_arrayref('SELECT id, name, namesort FROM contributors');
+	my $sth  = $dbh->prepare('UPDATE contributors SET namesort = ? WHERE id = ?');
+	my $changed = 0;
+
+	for my $row (@$rows) {
+		my ($id, $name, $sort) = @$row;
+		next unless defined $name && length $name;
+
+		# The DB holds UTF-8 bytes; work on characters, like Contributor->add does
+		utf8::decode($name);
+		utf8::decode($sort) if defined $sort;
+
+		my $want = Slim::Utils::Text::ignoreCaseArticles($name);
+		next if defined $sort && $sort eq $want;
+
+		$sth->execute($want, $id);
+		$changed++;
+	}
+
+	main::INFOLOG && $log->is_info && $log->info("Reset sort names of $changed artist(s)");
 
 	return $changed;
 }

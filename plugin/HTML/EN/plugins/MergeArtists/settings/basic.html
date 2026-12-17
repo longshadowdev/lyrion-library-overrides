@@ -30,6 +30,11 @@
 		[% END %]
 	[% END %]
 
+	[% WRAPPER setting title="PLUGIN_MERGEARTISTS_IGNORE_SORT" desc="PLUGIN_MERGEARTISTS_IGNORE_SORT_DESC" %]
+		<input type="checkbox" name="ignoreSortTags" id="ignoreSortTags" value="1" [% IF ignoreSortTags %]checked[% END %]>
+		<label for="ignoreSortTags">[% "PLUGIN_MERGEARTISTS_IGNORE_SORT_LABEL" | string %]</label>
+	[% END %]
+
 	[% WRAPPER setting title="PLUGIN_MERGEARTISTS_REAPPLY" desc="PLUGIN_MERGEARTISTS_REAPPLY_DESC" %]
 		<input type="checkbox" name="reapply" id="reapply" value="1">
 		<label for="reapply">[% "PLUGIN_MERGEARTISTS_REAPPLY_LABEL" | string %]</label>

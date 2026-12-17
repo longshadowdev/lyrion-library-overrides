@@ -8,7 +8,7 @@ every scan. See README.md for the user view.
 | File | Role |
 | --- | --- |
 | `plugin/Plugin.pm` | Server: album info menu (suggestions, search, confirm, undo), `move`/`undo`, re-apply on `rescan done` |
-| `plugin/Apply.pm` | Shared: stable album keys, SQL for move/snapshot/restore, `applyAll` |
+| `plugin/Apply.pm` | Shared: stable album keys, SQL for move/snapshot/restore, `applyAll`, `hideIfEmpty`, `resetSortNames` ("ignore artist sort tags" pref) |
 | `plugin/Overrides.pm` | Shared: prefs storage (`plugin.mergeartists` → `overrides`), keyed by album key. Only the server writes, and flushes at once |
 | `plugin/Importer.pm` | Scanner: post-scan importer (weight 95) that calls `applyAll` |
 | `plugin/Settings.pm` | Settings page listing overrides, with undo and re-apply |

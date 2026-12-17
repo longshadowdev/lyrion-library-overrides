@@ -5,6 +5,7 @@
 # Library (t/music): "The Beatles" - Abbey Road, "Beatles" - Revolver (track 3
 # by guest "Billy Preston"), "Daft Punk" - Homework. An online-library album
 # "Discovery" by "DAFT PUNK" is inserted with t/insert-online-album.pl.
+# "David Hillyard" - Test Album has ALBUMARTISTSORT "Hillyard, David".
 use strict;
 use warnings;
 
@@ -156,6 +157,29 @@ $discovery = album('Discovery');
 my @albumArtists = sort map { $_->{artist} } @{ lms('artists', 0, 100, "album_id:$discovery->{id}")->{artists_loop} || [] };
 ok("@albumArtists" eq 'Daft Punk', 'after a Spotty refresh the album has only the new artist (got: ' . join(', ', @albumArtists) . ')');
 ok(!has_artist('DAFT PUNK'), '"DAFT PUNK" still gone after a Spotty refresh');
+
+print "== ignore artist sort tags\n";
+# textkey is the first letter of the artist's sort name (the A-Z jump bar)
+sub textkey {
+	my $n = shift;
+	my ($a) = grep { $_->{artist} eq $n } @{ lms('artists', 0, 100, 'tags:s')->{artists_loop} || [] };
+	return $a ? $a->{textkey} // '' : '';
+}
+my $settingsUrl = "http://localhost:$port/plugins/MergeArtists/settings/basic.html";
+ok(textkey('David Hillyard') eq 'H', 'ALBUMARTISTSORT "Hillyard, David" used by default');
+my $saved = $http->post_form($settingsUrl, { saveSettings => 1, ignoreSortTags => 1 });
+ok($saved->{success} && $saved->{content} =~ /updated the sort name of [1-9]/, 'ticking the setting resets sort names');
+ok($saved->{content} =~ /name="ignoreSortTags"[^>]*checked/, 'setting shown as ticked');
+ok(textkey('David Hillyard') eq 'D', '"David Hillyard" sorts under D');
+ok(textkey('The Beatles') eq 'B', '"The Beatles" still sorts under B');
+lms('wipecache');
+wait_scan();
+ok(textkey('David Hillyard') eq 'D', 'still under D after clear library and rescan');
+$saved = $http->post_form($settingsUrl, { saveSettings => 1 });
+ok($saved->{content} =~ /rescan everything/, 'unticking asks for a full rescan');
+lms('wipecache');
+wait_scan();
+ok(textkey('David Hillyard') eq 'H', 'sort tag back after unticking and a full rescan');
 
 print "== settings page\n";
 my $page = $http->get("http://localhost:$port/plugins/MergeArtists/settings/basic.html");

@@ -32,6 +32,19 @@ sub handler {
 			push @messages, Plugins::MergeArtists::Plugin->undo($params->{"key$i"}, $client);
 		}
 
+		my $ignoreSort = $params->{ignoreSortTags} ? 1 : 0;
+		if ( $ignoreSort != Plugins::MergeArtists::Overrides->ignoreSortTags ) {
+			Plugins::MergeArtists::Overrides->setIgnoreSortTags($ignoreSort);
+
+			if ($ignoreSort) {
+				my $changed = Plugins::MergeArtists::Plugin->resetSortNames;
+				push @messages, cstring($client, 'PLUGIN_MERGEARTISTS_SORT_UPDATED', $changed);
+			}
+			else {
+				push @messages, cstring($client, 'PLUGIN_MERGEARTISTS_SORT_RESCAN');
+			}
+		}
+
 		if ( $params->{reapply} ) {
 			my $changed = Plugins::MergeArtists::Plugin->reapplyAll;
 			push @messages, cstring($client, 'PLUGIN_MERGEARTISTS_REAPPLIED', $changed);
@@ -56,6 +69,8 @@ sub handler {
 			|| lc($overrides->{$a}{title} // '') cmp lc($overrides->{$b}{title} // '') }
 		keys %$overrides
 	];
+
+	$params->{ignoreSortTags} = Plugins::MergeArtists::Overrides->ignoreSortTags;
 
 	$params->{warning} = join('<br>', map { my $m = $_ // ''; $m =~ s/&/&amp;/g; $m =~ s/</&lt;/g; $m } @messages) if @messages;
 
