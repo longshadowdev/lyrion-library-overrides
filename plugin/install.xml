@@ -5,7 +5,7 @@
   <module>Plugins::MergeArtists::Plugin</module>
   <!-- Loaded in the scanner process too. Remove if you don't need a post-scan hook. -->
   <importmodule>Plugins::MergeArtists::Importer</importmodule>
-  <version>0.1.1</version>
+  <version>0.1.2</version>
   <description>PLUGIN_MERGEARTISTS_DESC</description>
   <creator>longshadowdev</creator>
   <homepageURL>https://github.com/longshadowdev/lyrion-merge-artists</homepageURL>
