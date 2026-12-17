@@ -1,15 +1,20 @@
 #!/usr/bin/env perl
-# Test fixture: insert an album the way an online-library importer (Spotty,
-# Qobuz, ...) stores it: remote tracks, albums.extid set, no files on disk.
+# Test fixture: insert an album the way Spotty's importer stores it (see
+# Spotty Importer.pm _prepareTrack): remote tracks, albums.extid set, the album
+# artist as ARTIST (role 1) and TRACKARTIST (role 6) on every track and on the
+# album, and no ALBUMARTIST (role 5).
 #
-#   perl -I scripts/lib -MLMSCheckEnv t/insert-online-album.pl <library.db> <extid> <album> <artist> [<track>...]
+#   perl -I scripts/lib -MLMSCheckEnv t/insert-online-album.pl [--refresh] <library.db> <extid> <album> <artist> [<track>...]
 #
 # Run from the LMS checkout directory (or set LMS_DIR). Re-running with the same
 # extid resets the album to the given artist, like a fresh online import would.
+# --refresh re-adds the artist's rows but leaves albums.contributor alone, like
+# a Spotty library refresh of an album that already exists.
 use strict;
 use DBI;
 use Slim::Utils::Text;
 
+my $refresh = @ARGV && $ARGV[0] eq '--refresh' ? shift @ARGV : 0;
 my ($db, $extid, $album, $artist, @tracks) = @ARGV;
 die "usage: $0 <library.db> <extid> <album> <artist> [<track>...]\n" unless $artist;
 @tracks = ('Track 1', 'Track 2') unless @tracks;
@@ -25,10 +30,14 @@ if (!$cid) {
 }
 
 my ($aid) = $dbh->selectrow_array('SELECT id FROM albums WHERE extid = ?', undef, $extid);
-if ($aid) {
+if ($aid && !$refresh) {
 	$dbh->do('DELETE FROM contributor_album WHERE album = ?', undef, $aid);
 	$dbh->do('DELETE FROM contributor_track WHERE track IN (SELECT id FROM tracks WHERE album = ?)', undef, $aid);
 	$dbh->do('UPDATE albums SET contributor = ?, compilation = 0 WHERE id = ?', undef, $cid, $aid);
+}
+elsif ($aid) {
+	# LMS rewrites contributor_track per track and REPLACEs contributor_album rows
+	$dbh->do('DELETE FROM contributor_track WHERE track IN (SELECT id FROM tracks WHERE album = ?)', undef, $aid);
 }
 else {
 	$dbh->do('INSERT INTO albums (title, titlesort, titlesearch, contributor, extid, compilation) VALUES (?, ?, ?, ?, ?, 0)', undef,
@@ -51,10 +60,10 @@ for my $title (@tracks) {
 	else {
 		$dbh->do('UPDATE tracks SET primary_artist = ? WHERE id = ?', undef, $cid, $trackId);
 	}
-	$dbh->do('INSERT OR IGNORE INTO contributor_track (role, contributor, track) VALUES (1, ?, ?)', undef, $cid, $trackId);
+	for my $role (1, 6) {
+		$dbh->do('INSERT OR IGNORE INTO contributor_track (role, contributor, track) VALUES (?, ?, ?)', undef, $role, $cid, $trackId);
+		$dbh->do('INSERT OR IGNORE INTO contributor_album (role, contributor, album) VALUES (?, ?, ?)', undef, $role, $cid, $aid);
+	}
 }
-
-$dbh->do('INSERT OR IGNORE INTO contributor_album (role, contributor, album) VALUES (1, ?, ?)', undef, $cid, $aid);
-$dbh->do('INSERT OR IGNORE INTO contributor_album (role, contributor, album) VALUES (5, ?, ?)', undef, $cid, $aid);
 
 print "$aid\n" if -t STDOUT;

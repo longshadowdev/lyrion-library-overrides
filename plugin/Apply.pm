@@ -170,12 +170,40 @@ sub snapshot {
 	};
 }
 
-# Move the album's album artist(s) to $toId. Returns the number of artists
-# moved away, 0 if the album is already only under $toId.
-sub moveAlbum {
-	my ($class, $albumId, $toId) = @_;
+# Every contributor id with one of these names (exact or case/accent-insensitive).
+sub contributorIdsByName {
+	my ($class, @names) = @_;
 
-	my @from = grep { $_ != $toId } $class->albumArtistIds($albumId);
+	my %ids;
+	for my $name (grep { defined && length } @names) {
+		$ids{$_} = 1 for @{ dbh->selectcol_arrayref(
+			'SELECT id FROM contributors WHERE name = ? OR namesearch = ?', undef,
+			$name, Slim::Utils::Text::ignoreCase($name, 1)
+		) };
+	}
+
+	return keys %ids;
+}
+
+# Move the album's album artist(s) to $toId. @alsoFrom are more contributors
+# to move away: the override's original artists. They're needed because an
+# online-library refresh (Spotty) re-adds the original artist's ARTIST and
+# TRACKARTIST rows while albums.contributor already points at $toId, so the
+# current album artist alone no longer finds them.
+# Only touches contributors that are actually on this album. Returns the number
+# of artists moved away, 0 if the album is already only under $toId.
+sub moveAlbum {
+	my ($class, $albumId, $toId, @alsoFrom) = @_;
+
+	my %onAlbum = map { $_ => 1 } @{ dbh->selectcol_arrayref(
+		'SELECT DISTINCT contributor FROM contributor_album WHERE album = ? AND role IN (' . ROLE_SQL . ')
+		 UNION SELECT DISTINCT ct.contributor FROM contributor_track ct JOIN tracks t ON t.id = ct.track
+		 WHERE t.album = ? AND ct.role IN (' . ROLE_SQL . ')', undef, $albumId, $albumId
+	) };
+
+	my %from = map { $_ => 1 } $class->albumArtistIds($albumId), grep { $onAlbum{$_} } @alsoFrom;
+	delete $from{$toId};
+	my @from = sort { $a <=> $b } keys %from;
 	return 0 unless @from;
 
 	my $in  = join(',', ('?') x @from);
@@ -294,9 +322,10 @@ sub applyAll {
 		}
 
 		my $toId = $class->contributorId($o->{toArtist}, $o->{toMbid}, 1) or next;
+		my @originalIds = $class->contributorIdsByName(@{ $o->{fromArtists} || [] });
 
 		for my $albumId (@albums) {
-			$changed++ if $class->moveAlbum($albumId, $toId);
+			$changed++ if $class->moveAlbum($albumId, $toId, @originalIds);
 		}
 	}
 
