@@ -60,6 +60,10 @@ Requires LMS 8.3 or later.
   suggestions this is usually two taps per album.
 - If you move a local album to another folder or rename it, and it has no MusicBrainz
   id, the override no longer matches. Move it again.
+- LMS lists an online artist (one with a Spotify/Qobuz… id) even when it has no albums
+  in the library. When you move all of an artist's albums away, the plugin clears that id
+  so the empty artist disappears, and undo puts it back. Opening the artist from a
+  Spotify menu (e.g. a track's "Artist") still works.
 - Undo restores the tags as they were at move time. If you edited the album's tags
   since then, run a rescan after undoing.
 

@@ -161,9 +161,17 @@ sub snapshot {
 		 WHERE t.album = ?', undef, $albumId
 	);
 
+	# Online ids of the album's artists, which hideIfEmpty may clear
+	my %extids = map { $_->[0] => $_->[1] } @{ dbh->selectall_arrayref(
+		"SELECT DISTINCT c.name, c.extid FROM contributor_album ca
+		 JOIN contributors c ON c.id = ca.contributor
+		 WHERE ca.album = ? AND ca.role IN (" . ROLE_SQL . ") AND c.extid IS NOT NULL AND c.extid != ''", undef, $albumId
+	) };
+
 	return {
 		contributor => $contributor,
 		compilation => $compilation ? 1 : 0,
+		extids      => \%extids,
 		albumRoles  => $albumRoles,
 		trackRoles  => $trackRoles,
 		primary     => $primary,
@@ -242,9 +250,38 @@ sub moveAlbum {
 		 SELECT DISTINCT library, ? FROM library_album WHERE album = ?', undef, $toId, $albumId
 	);
 
+	$class->hideIfEmpty(@from);
+
 	main::INFOLOG && $log->is_info && $log->info("Moved album $albumId from contributor(s) @from to $toId");
 
 	return scalar @from;
+}
+
+# LMS lists artists that have an online id (contributors.extid, e.g. from
+# Spotty) even when they have no albums ("online-only artists"), so an artist
+# whose albums were all moved away would stay in the artist list with nothing
+# in it. Clear the extid of such artists. Spotty may set it again on a library
+# refresh; the post-scan re-apply clears it again. Returns the number cleared.
+sub hideIfEmpty {
+	my ($class, @ids) = @_;
+
+	my $va = Slim::Schema->variousArtistsObject;
+	my $vaId = $va ? $va->id : 0;
+	my $cleared = 0;
+
+	for my $id (grep { $_ != $vaId } @ids) {
+		my ($extid) = dbh->selectrow_array('SELECT extid FROM contributors WHERE id = ?', undef, $id);
+		next unless defined $extid && length $extid;
+
+		my ($albums) = dbh->selectrow_array('SELECT COUNT(*) FROM contributor_album WHERE contributor = ?', undef, $id);
+		next if $albums;
+
+		dbh->do('UPDATE contributors SET extid = NULL WHERE id = ?', undef, $id);
+		$cleared++;
+		main::INFOLOG && $log->is_info && $log->info("Cleared online id $extid of contributor $id: no albums left");
+	}
+
+	return $cleared;
 }
 
 # Put back the rows captured by snapshot(). Tracks are matched by URL; rows
@@ -299,6 +336,10 @@ sub restore {
 		 JOIN contributor_album ca ON ca.album = la.album WHERE la.album = ?', undef, $albumId
 	);
 
+	while (my ($name, $extid) = each %{ $snap->{extids} || {} }) {
+		dbh->do("UPDATE contributors SET extid = ? WHERE name = ? AND (extid IS NULL OR extid = '')", undef, $extid, $name);
+	}
+
 	main::INFOLOG && $log->is_info && $log->info("Restored album $albumId");
 
 	return 1;
@@ -327,6 +368,8 @@ sub applyAll {
 		for my $albumId (@albums) {
 			$changed++ if $class->moveAlbum($albumId, $toId, @originalIds);
 		}
+
+		$changed += $class->hideIfEmpty(@originalIds);
 	}
 
 	return $changed;

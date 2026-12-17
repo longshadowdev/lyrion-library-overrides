@@ -22,11 +22,17 @@ die "usage: $0 <library.db> <extid> <album> <artist> [<track>...]\n" unless $art
 my $dbh = DBI->connect("dbi:SQLite:dbname=$db", '', '', { RaiseError => 1, AutoCommit => 1, sqlite_unicode => 1 });
 $dbh->sqlite_busy_timeout(10_000);
 
+# Spotty passes ARTIST_EXTID, so the artist gets a spotify:artist: extid. LMS
+# lists artists with an extid even when they have no albums ("online-only").
+(my $artistExtid = 'spotify:artist:' . lc $artist) =~ s/\W+/-/g;
 my ($cid) = $dbh->selectrow_array('SELECT id FROM contributors WHERE name = ?', undef, $artist);
 if (!$cid) {
-	$dbh->do('INSERT INTO contributors (name, namesort, namesearch) VALUES (?, ?, ?)', undef,
-		$artist, Slim::Utils::Text::ignoreCaseArticles($artist), Slim::Utils::Text::ignoreCase($artist, 1));
+	$dbh->do('INSERT INTO contributors (name, namesort, namesearch, extid) VALUES (?, ?, ?, ?)', undef,
+		$artist, Slim::Utils::Text::ignoreCaseArticles($artist), Slim::Utils::Text::ignoreCase($artist, 1), $artistExtid);
 	$cid = $dbh->last_insert_id(undef, undef, undef, undef);
+}
+else {
+	$dbh->do('UPDATE contributors SET extid = ? WHERE id = ?', undef, $artistExtid, $cid);
 }
 
 my ($aid) = $dbh->selectrow_array('SELECT id FROM albums WHERE extid = ?', undef, $extid);
