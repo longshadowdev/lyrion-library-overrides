@@ -1,0 +1,64 @@
+name: Release
+
+# Run from the Actions tab with a version number, e.g. 1.0.0.
+# It sets the version in plugin/install.xml, builds <Name>-<version>.zip from
+# plugin/ + LICENSE, writes version/url/sha into repo.xml, commits that to the
+# default branch, tags it and creates a GitHub release with the zip attached.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version (e.g. 1.0.0)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install tools
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends xmlstarlet zip
+
+      - name: Build zip and update repo.xml
+        id: build
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+)*$ ]] || { echo "Version must look like 1.2.3"; exit 1; }
+          name=$(xmlstarlet sel -t -v '//extension/module' plugin/install.xml | sed 's/^Plugins::\([^:]*\)::.*/\1/')
+          zipname="$name-$VERSION.zip"
+
+          xmlstarlet ed --inplace -u '//extension/version' -v "$VERSION" plugin/install.xml
+
+          cp LICENSE plugin/LICENSE
+          (cd plugin && zip -qr "../$zipname" . -x '.*')
+          rm plugin/LICENSE
+
+          sha=$(sha1sum "$zipname" | awk '{print $1}')
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/$VERSION/$zipname"
+          xmlstarlet ed --inplace \
+            -u '//extensions/plugins/plugin/@version' -v "$VERSION" \
+            -u '//extensions/plugins/plugin/url' -v "$url" \
+            -u '//extensions/plugins/plugin/sha' -v "$sha" \
+            repo.xml
+
+          echo "zip=$zipname" >> "$GITHUB_OUTPUT"
+
+      - name: Commit, tag and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git commit -am "Release $VERSION"
+          git tag "$VERSION"
+          git push origin HEAD "$VERSION"
+          gh release create "$VERSION" "${{ steps.build.outputs.zip }}" --title "$VERSION" --generate-notes

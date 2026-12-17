@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install tools
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libxml2-utils
+
+      - name: Check out Lyrion Music Server
+        run: git clone -q --depth 1 https://github.com/LMS-Community/slimserver.git "$RUNNER_TEMP/slimserver"
+
+      # In the template repo itself, test a freshly initialised copy.
+      - name: Initialise template (template repo only)
+        run: |
+          if [ -f scripts/init.sh ]; then
+            cp -r . "$RUNNER_TEMP/plugin" && cd "$RUNNER_TEMP/plugin"
+            scripts/init.sh Demo --author CI --repo ci/demo
+          else
+            ln -s "$GITHUB_WORKSPACE" "$RUNNER_TEMP/plugin"
+          fi
+
+      - name: Static checks
+        working-directory: ${{ runner.temp }}/plugin
+        env:
+          LMS_DIR: ${{ runner.temp }}/slimserver
+        run: scripts/check.sh
+
+      - name: Smoke test (boot LMS with the plugin and scan)
+        working-directory: ${{ runner.temp }}/plugin
+        env:
+          LMS_DIR: ${{ runner.temp }}/slimserver
+        run: scripts/smoke-test.sh
+
+      - name: Upload LMS logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lms-logs
+          path: /tmp/tmp.*/logs/
+          if-no-files-found: ignore

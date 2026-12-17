@@ -1,3 +1,81 @@
 # Merge Artists for Lyrion Music Server
 
-Move a release to a different album artist. Work in progress.
+Move a release to a different album artist, so two spellings of the same artist
+become one: "Beatles" and "The Beatles", "AC/DC" and "ACDC", or "DAFT PUNK" from
+Spotify and "Daft Punk" from your files.
+
+- Works for **local files and online libraries** (Spotty/Spotify, Qobuz, Tidal, Deezer…
+  albums added to the LMS library). It doesn't edit tags, so it works where you can't.
+- Moves are stored as **overrides** and re-applied after every scan, including
+  "Clear library and rescan everything" and online-library refreshes.
+- **Undo** at any time, from the album's menu or the settings page.
+
+## Use
+
+1. Open an album's menu (in Material: the album's **⋮ / More** menu) and choose
+   **Move to another artist…**
+2. Pick a suggestion (artists whose names differ only by case, accents, punctuation,
+   "The" or "&"/"and"), or **Search for an artist**.
+3. Confirm **Move "Album" to Artist**.
+
+The album, its tracks' artist and album artist entries now point to the new artist.
+The old artist disappears from browsing once none of its albums are left. Other
+contributors are left alone: guest track artists, composers, conductors and bands.
+
+To undo, open the album's menu again and choose **Undo move (back to …)**. Or open
+the plugin's settings (*Settings → Manage Plugins → Merge Artists → Settings*), which
+list every moved album: tick **Undo** and save.
+
+## Install
+
+Add this repository URL in *Settings → Manage Plugins → Additional Repositories*,
+then install **Merge Artists**:
+
+```
+https://raw.githubusercontent.com/longshadowdev/lyrion-merge-artists/main/repo.xml
+```
+
+Requires LMS 8.3 or later.
+
+## How it works
+
+- Each move is stored in the plugin's prefs, keyed by something that stays the same
+  across rescans. For online albums that's the service's album id (e.g. `spotify:album:…`).
+  For tagged albums it's the MusicBrainz album id. Otherwise it's the album title plus
+  the folder it's in.
+- The target artist is stored by name (and MusicBrainz id), because LMS renumbers
+  everything on a full rescan.
+- A post-scan step in the scanner re-applies every override before library views are
+  rebuilt. The server also re-applies after scans that run inside it (auto-rescan,
+  "Rescan Album").
+- Undo puts back exactly what was there before the move, from a snapshot taken at
+  move time.
+
+## Limitations
+
+- Online albums are only affected once they're **in the library** (the service's
+  "add to library" / Online Music Library integration). Spotty's own browse menus come
+  straight from Spotify and can't be changed.
+- Moves are per release. To merge a whole artist, move each of their albums. With the
+  suggestions this is usually two taps per album.
+- If you move a local album to another folder or rename it, and it has no MusicBrainz
+  id, the override no longer matches. Move it again.
+- Undo restores the tags as they were at move time. If you edited the album's tags
+  since then, run a rescan after undoing.
+
+## Development
+
+Built from [lyrion-plugin-template](https://github.com/longshadowdev/lyrion-plugin-template).
+See [AGENTS.md](AGENTS.md). In short:
+
+```bash
+scripts/check.sh        # perl -c against LMS, XML, strings
+scripts/smoke-test.sh   # boots LMS with t/music, runs the end-to-end checks in t/smoke.pl
+scripts/dev-server.sh   # LMS from source with the plugin, http://localhost:9000
+```
+
+Written with help from an AI coding assistant (Claude Code).
+
+## License
+
+GPL-2.0
