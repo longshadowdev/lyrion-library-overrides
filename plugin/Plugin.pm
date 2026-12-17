@@ -199,7 +199,8 @@ sub move {
 		created     => $existing ? $existing->{created}     : time(),
 	});
 
-	$apply->moveAlbum($_, $toId) for $apply->findAlbums($key, $title);
+	my @originalIds = $apply->contributorIdsByName(@{ Plugins::MergeArtists::Overrides->get($key)->{fromArtists} || [] });
+	$apply->moveAlbum($_, $toId, @originalIds) for $apply->findAlbums($key, $title);
 	_libraryChanged();
 
 	main::INFOLOG && $log->is_info && $log->info("Moved '$title' ($key) to '$toName'");

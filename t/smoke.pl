@@ -122,7 +122,7 @@ my $db  = "$state/cache/library.db";
 my @run = $> == 0 ? ('runuser', '-u', 'nobody', '--') : ();
 my $insert = sub {
 	system(@run, 'env', "LMS_DIR=$ENV{LMS_DIR}", 'LC_ALL=C.UTF-8', $^X, "-I$Bin/../scripts/lib", '-MLMSCheckEnv',
-		"$Bin/insert-online-album.pl", $db, 'spotify:album:TEST1', 'Discovery', 'DAFT PUNK', 'One More Time') == 0
+		"$Bin/insert-online-album.pl", @_, $db, 'spotify:album:TEST1', 'Discovery', 'DAFT PUNK', 'One More Time') == 0
 		or die "insert-online-album.pl failed\n";
 };
 $insert->();
@@ -144,6 +144,16 @@ lms('rescan', 'onlinelibrary');
 wait_scan();
 ok((album('Discovery') || {})->{artist} eq 'Daft Punk', 're-applied after online-library scan');
 ok(!has_artist('DAFT PUNK'), '"DAFT PUNK" gone from artists');
+
+# A Spotty library refresh re-adds the original artist's ARTIST/TRACKARTIST rows
+# but leaves albums.contributor pointing at the new artist.
+$insert->('--refresh');
+lms('rescan', 'onlinelibrary');
+wait_scan();
+$discovery = album('Discovery');
+my @albumArtists = sort map { $_->{artist} } @{ lms('artists', 0, 100, "album_id:$discovery->{id}")->{artists_loop} || [] };
+ok("@albumArtists" eq 'Daft Punk', 'after a Spotty refresh the album has only the new artist (got: ' . join(', ', @albumArtists) . ')');
+ok(!has_artist('DAFT PUNK'), '"DAFT PUNK" still gone after a Spotty refresh');
 
 print "== settings page\n";
 my $page = $http->get("http://localhost:$port/plugins/MergeArtists/settings/basic.html");
