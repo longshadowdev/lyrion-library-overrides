@@ -36,7 +36,9 @@ sub ok ($$) {
 	return $cond;
 }
 
-sub artists { [ sort map { $_->{artist} } @{ lms('artists', 0, 100)->{artists_loop} || [] } ] }
+# include_online_only_artists:1 is what Material and the default browse menus
+# send: it also lists artists with an online extid that have no albums.
+sub artists { [ sort map { $_->{artist} } @{ lms('artists', 0, 100, 'include_online_only_artists:1')->{artists_loop} || [] } ] }
 sub has_artist { my $n = shift; scalar grep { $_ eq $n } @{ artists() } }
 
 sub album {
