@@ -82,3 +82,18 @@ PLUGIN_MERGEARTISTS_REAPPLY_LABEL
 
 PLUGIN_MERGEARTISTS_REAPPLIED
 	EN	Re-applied moves: %s album(s) updated.
+
+PLUGIN_MERGEARTISTS_IGNORE_SORT
+	EN	Artist sort order
+
+PLUGIN_MERGEARTISTS_IGNORE_SORT_DESC
+	EN	Sort artists by the name you see, ignoring ALBUMARTISTSORT/ARTISTSORT tags (so "David Hillyard" sorts under D, not under H for "Hillyard, David"). Leading words such as "The" are still skipped as set in Settings → Advanced → Ignored Articles. To go back to the sort tags, untick this and then clear the library and rescan everything.
+
+PLUGIN_MERGEARTISTS_IGNORE_SORT_LABEL
+	EN	Ignore artist sort tags
+
+PLUGIN_MERGEARTISTS_SORT_UPDATED
+	EN	Artist sort tags are now ignored: updated the sort name of %s artist(s).
+
+PLUGIN_MERGEARTISTS_SORT_RESCAN
+	EN	Artist sort tags are used again after the next "Clear library and rescan everything".

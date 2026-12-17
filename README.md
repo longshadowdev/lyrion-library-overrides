@@ -9,6 +9,7 @@ Spotify and "Daft Punk" from your files.
 - Moves are stored as **overrides** and re-applied after every scan, including
   "Clear library and rescan everything" and online-library refreshes.
 - **Undo** at any time, from the album's menu or the settings page.
+- Optional: **ignore artist sort tags**, so artists sort by the name you see.
 
 ## Use
 
@@ -25,6 +26,15 @@ contributors are left alone: guest track artists, composers, conductors and band
 To undo, open the album's menu again and choose **Undo move (back to …)**. Or open
 the plugin's settings (*Settings → Manage Plugins → Merge Artists → Settings*), which
 list every moved album: tick **Undo** and save.
+
+### Ignore artist sort tags
+
+LMS sorts artists by their ALBUMARTISTSORT/ARTISTSORT tags when files have them, so
+"David Hillyard" tagged "Hillyard, David" is filed under H. Tick **Ignore artist sort
+tags** in the plugin's settings to sort every artist by their shown name instead. Leading
+words such as "The" are still skipped, as set in *Settings → Advanced → Ignored Articles*.
+The setting is re-applied after every scan. To go back to the tags, untick it and run
+*Clear library and rescan everything*.
 
 ## Install
 
