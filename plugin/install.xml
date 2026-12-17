@@ -1,19 +1,19 @@
 <?xml version="1.0"?>
 <extension>
-	<id>39f5707d-3f07-4ca0-ab46-326671afc438</id>
-	<name>PLUGIN_MERGEARTISTS</name>
-	<module>Plugins::MergeArtists::Plugin</module>
-	<!-- Loaded in the scanner process too. Remove if you don't need a post-scan hook. -->
-	<importmodule>Plugins::MergeArtists::Importer</importmodule>
-	<version>0.0.0</version>
-	<description>PLUGIN_MERGEARTISTS_DESC</description>
-	<creator>longshadowdev</creator>
-	<homepageURL>https://github.com/longshadowdev/lyrion-merge-artists</homepageURL>
-	<optionsURL>plugins/MergeArtists/settings/basic.html</optionsURL>
-	<defaultState>enabled</defaultState>
-	<targetApplication>
-		<id>Lyrion Music Server</id>
-		<minVersion>8.3</minVersion>
-		<maxVersion>*</maxVersion>
-	</targetApplication>
+  <id>39f5707d-3f07-4ca0-ab46-326671afc438</id>
+  <name>PLUGIN_MERGEARTISTS</name>
+  <module>Plugins::MergeArtists::Plugin</module>
+  <!-- Loaded in the scanner process too. Remove if you don't need a post-scan hook. -->
+  <importmodule>Plugins::MergeArtists::Importer</importmodule>
+  <version>0.1.0</version>
+  <description>PLUGIN_MERGEARTISTS_DESC</description>
+  <creator>longshadowdev</creator>
+  <homepageURL>https://github.com/longshadowdev/lyrion-merge-artists</homepageURL>
+  <optionsURL>plugins/MergeArtists/settings/basic.html</optionsURL>
+  <defaultState>enabled</defaultState>
+  <targetApplication>
+    <id>Lyrion Music Server</id>
+    <minVersion>8.3</minVersion>
+    <maxVersion>*</maxVersion>
+  </targetApplication>
 </extension>
