@@ -1,0 +1,38 @@
+[% PROCESS settings/header.html %]
+
+	[% WRAPPER setting title="PLUGIN_MERGEARTISTS_OVERRIDES" desc="PLUGIN_MERGEARTISTS_OVERRIDES_DESC" %]
+		[% IF overrides.size %]
+		<table>
+			<tr>
+				<th style="text-align: left; padding-right: 1em;">[% "PLUGIN_MERGEARTISTS_ALBUM" | string %]</th>
+				<th style="text-align: left; padding-right: 1em;">[% "PLUGIN_MERGEARTISTS_FROM" | string %]</th>
+				<th style="text-align: left; padding-right: 1em;">[% "PLUGIN_MERGEARTISTS_TO" | string %]</th>
+				<th style="text-align: left; padding-right: 1em;">[% "PLUGIN_MERGEARTISTS_SOURCE" | string %]</th>
+				<th style="text-align: left; padding-right: 1em;">[% "PLUGIN_MERGEARTISTS_CREATED" | string %]</th>
+				<th style="text-align: center;">[% "PLUGIN_MERGEARTISTS_UNDO_COLUMN" | string %]</th>
+			</tr>
+			[% FOREACH o = overrides %]
+			<tr>
+				<td style="padding-right: 1em;">[% o.title | html %]</td>
+				<td style="padding-right: 1em;">[% o.from | html %]</td>
+				<td style="padding-right: 1em;">[% o.to | html %]</td>
+				<td style="padding-right: 1em;">[% o.source | html %]</td>
+				<td style="padding-right: 1em;">[% o.created | html %]</td>
+				<td style="text-align: center;">
+					<input type="hidden" name="key[% loop.index %]" value="[% o.key | html %]">
+					<input type="checkbox" name="remove[% loop.index %]" value="1">
+				</td>
+			</tr>
+			[% END %]
+		</table>
+		[% ELSE %]
+			<p>[% "PLUGIN_MERGEARTISTS_NONE" | string %]</p>
+		[% END %]
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_MERGEARTISTS_REAPPLY" desc="PLUGIN_MERGEARTISTS_REAPPLY_DESC" %]
+		<input type="checkbox" name="reapply" id="reapply" value="1">
+		<label for="reapply">[% "PLUGIN_MERGEARTISTS_REAPPLY_LABEL" | string %]</label>
+	[% END %]
+
+[% PROCESS settings/footer.html %]

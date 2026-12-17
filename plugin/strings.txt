@@ -1,0 +1,84 @@
+# String tokens for MergeArtists.
+# Format: TOKEN on its own line, then one line per language: <TAB>LANG<TAB>text
+# Indentation MUST be tabs. Every token should have at least an EN entry.
+
+PLUGIN_MERGEARTISTS
+	EN	Merge Artists
+
+PLUGIN_MERGEARTISTS_DESC
+	EN	Move a release to a different album artist, so two spellings of the same artist merge. Works for local files and online libraries (Spotty etc.), and survives rescans.
+
+PLUGIN_MERGEARTISTS_MENU
+	EN	Move to another artist…
+
+PLUGIN_MERGEARTISTS_MOVE_TO
+	EN	Move to %s
+
+PLUGIN_MERGEARTISTS_SEARCH
+	EN	Search for an artist
+
+PLUGIN_MERGEARTISTS_ARTIST_ALBUMS
+	EN	%s (%s albums)
+
+PLUGIN_MERGEARTISTS_NO_RESULTS
+	EN	No artists found
+
+PLUGIN_MERGEARTISTS_CONFIRM
+	EN	Move "%s" to %s
+
+PLUGIN_MERGEARTISTS_DONE
+	EN	Moved "%s" to %s. To undo, use this album's menu or the plugin settings.
+
+PLUGIN_MERGEARTISTS_ALREADY
+	EN	"%s" is already under %s.
+
+PLUGIN_MERGEARTISTS_UNDO
+	EN	Undo move (back to %s)
+
+PLUGIN_MERGEARTISTS_UNDONE
+	EN	"%s" is back under %s.
+
+PLUGIN_MERGEARTISTS_NO_OVERRIDE
+	EN	This album hasn't been moved.
+
+PLUGIN_MERGEARTISTS_FAILED
+	EN	Something went wrong: %s
+
+PLUGIN_MERGEARTISTS_OVERRIDES
+	EN	Moved albums
+
+PLUGIN_MERGEARTISTS_OVERRIDES_DESC
+	EN	Albums moved to a different artist with "Move to another artist…" in the album's menu. Moves are re-applied after every library scan. Tick Undo and save to put an album back under its original artist.
+
+PLUGIN_MERGEARTISTS_ALBUM
+	EN	Album
+
+PLUGIN_MERGEARTISTS_FROM
+	EN	Original artist
+
+PLUGIN_MERGEARTISTS_TO
+	EN	Moved to
+
+PLUGIN_MERGEARTISTS_SOURCE
+	EN	Source
+
+PLUGIN_MERGEARTISTS_CREATED
+	EN	Moved on
+
+PLUGIN_MERGEARTISTS_UNDO_COLUMN
+	EN	Undo
+
+PLUGIN_MERGEARTISTS_NONE
+	EN	No albums have been moved yet. Open an album's menu ("More" in Material) and choose "Move to another artist…".
+
+PLUGIN_MERGEARTISTS_REAPPLY
+	EN	Re-apply
+
+PLUGIN_MERGEARTISTS_REAPPLY_DESC
+	EN	Moves are re-applied automatically after every scan. Use this if an album shows up under its old artist anyway.
+
+PLUGIN_MERGEARTISTS_REAPPLY_LABEL
+	EN	Re-apply all moves when saving
+
+PLUGIN_MERGEARTISTS_REAPPLIED
+	EN	Re-applied moves: %s album(s) updated.
