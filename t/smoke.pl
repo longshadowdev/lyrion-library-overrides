@@ -221,7 +221,7 @@ print "== artist menu: rename\n";
 my $bjork = "Bj\x{f6}rk";
 my $full  = "Bj\x{f6}rk Gu\x{f0}mundsd\x{f3}ttir";
 my ($bid, @bitems) = artist_menu($bjork);
-my $rename = find_item(qr/^Rename artist$/, @bitems);
+my $rename = find_item(qr/^Rename artist/, @bitems);
 ok($rename, 'artist menu has "Rename artist"');
 my ($rconfirm) = amenu($bid, $rename->{id}, "search:$full");
 ok($rconfirm && $rconfirm->{name} eq "Rename \"$bjork\" to \"$full\"", 'rename confirm shows old and new name (non-ASCII)');
@@ -247,7 +247,7 @@ ok(has_artist($bjork) && !has_artist($full), 'undo rename restores the old name'
 
 print "== rename to an existing name merges\n";
 ($rid, @items) = artist_menu('Ramones');
-$rename = find_item(qr/^Rename artist$/, @items);
+$rename = find_item(qr/^Rename artist/, @items);
 ($rconfirm) = amenu($rid, $rename->{id}, 'search:The Ramones');
 ok($rconfirm && $rconfirm->{name} eq 'Move all albums of Ramones to The Ramones (2 albums)', 'renaming to an existing artist offers a merge');
 
@@ -261,7 +261,7 @@ $insert2->();
 lms('rescan', 'onlinelibrary');
 wait_scan();
 my ($cid, @citems) = artist_menu('THE CLASH');
-$rename = find_item(qr/^Rename artist$/, @citems);
+$rename = find_item(qr/^Rename artist/, @citems);
 ($rconfirm) = amenu($cid, $rename->{id}, 'search:The Clash');
 ok($rconfirm && $rconfirm->{name} eq 'Rename "THE CLASH" to "The Clash"', 'case-only rename of an online artist');
 amenu($cid, $rconfirm->{id}, 'search:The Clash');
@@ -271,6 +271,35 @@ lms('rescan', 'onlinelibrary');
 wait_scan();
 ok(has_artist('The Clash') && !has_artist('THE CLASH'), 'still renamed after a Spotty refresh re-adds the old name');
 ok(albums_of('The Clash') eq 'London Calling', 'online album under the new name');
+
+print "== the app (Material) sees the result\n";
+# Material uses the "menu:1" (jive) form, follows each item's go action on the
+# same keep-alive connection (LMS caches the menu per connection), and only
+# shows items in the reply: "showBriefly" messages go to the player instead.
+sub jive_go {
+	my ($item, $term) = @_;
+	my $go = $item->{actions}{go} or return;
+	my %p = %{ $go->{params} || {} };
+	my @cmd = (@{ $go->{cmd} }, 0, 100, map { "$_:" . ($p{$_} eq '__TAGGEDINPUT__' ? $term : $p{$_}) } sort keys %p);
+	push @cmd, 'menu:1' unless exists $p{menu};
+	return @{ lms(@cmd)->{item_loop} || [] };
+}
+sub jive_find { my ($re, @items) = @_; my ($i) = grep { ($_->{text} // '') =~ $re } @items; $i }
+{
+	my $id = artist_id('Daft Punk');
+	my @top = @{ lms('artistinfo', 'items', 0, 100, "artist_id:$id", 'menu:1', 'html:1')->{item_loop} || [] };
+	my @sub = jive_go(jive_find(qr/^Rename or merge artist/, @top));
+	my ($confirm) = jive_go(jive_find(qr/^Rename artist/, @sub), 'Daft Punk!');
+	ok($confirm && $confirm->{text} eq 'Rename "Daft Punk" to "Daft Punk!"', 'app: rename confirm shown');
+	my ($result) = jive_go($confirm);
+	ok($result && ($result->{text} // '') =~ /is now called "Daft Punk!"/, 'app: result message shown as a list item');
+	ok(has_artist('Daft Punk!'), 'app: artist renamed');
+	@top = @{ lms('artistinfo', 'items', 0, 100, "artist_id:$id", 'menu:1', 'html:1')->{item_loop} || [] };
+	@sub = jive_go(jive_find(qr/^Rename or merge artist/, @top));
+	($result) = jive_go(jive_find(qr/^Undo rename/, @sub));
+	ok($result && ($result->{text} // '') =~ /called "Daft Punk" again/, 'app: undo message shown');
+	ok(has_artist('Daft Punk'), 'app: rename undone');
+}
 
 print "== ignore artist sort tags\n";
 # textkey is the first letter of the artist's sort name (the A-Z jump bar)

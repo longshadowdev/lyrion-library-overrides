@@ -102,7 +102,7 @@ PLUGIN_MERGEARTISTS_ARTIST_MENU
 	EN	Rename or merge artist…
 
 PLUGIN_MERGEARTISTS_RENAME
-	EN	Rename artist
+	EN	Rename artist (type the new name)
 
 PLUGIN_MERGEARTISTS_MERGE_TO
 	EN	Move all albums to %s

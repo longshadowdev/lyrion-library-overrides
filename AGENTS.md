@@ -167,6 +167,13 @@ Spaces instead of tabs break loading silently, and `scripts/check.sh` catches th
   (`serverstatus` → `lastscan`). After changing the library outside a scan, bump
   `metainformation.lastRescanTime` or they keep showing stale lists. `Plugin::_libraryChanged`
   does this.
+- Don't use `showBriefly` on result items of info-menu actions: in Material (jive / `menu:1`
+  requests) LMS sends those to the player's display and drops them from the reply, so the
+  app shows nothing. Return a plain `type => 'text'` item. To test the way Material does,
+  follow `item_loop[].actions.go` with `menu:1` on one keep-alive connection: LMS caches
+  info menus per connection (see `jive_go` in `t/smoke.pl`).
+- Material pushes `serverstatus` (and so notices a new `lastscan`) on any `rescan ...`
+  notification, otherwise once a minute. `_libraryChanged` sends `rescan mergeartists`.
 - Info-menu item ids (`item_id:` in `albuminfo items`) are positions. They change when the
   menu's contents change, so look items up by name in tests.
 - In Perl test helpers like `ok($cond, $desc)`, a failed `=~` in list context returns `()`
