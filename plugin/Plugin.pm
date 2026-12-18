@@ -171,7 +171,7 @@ sub doMove {
 		$message = cstring($client, 'PLUGIN_MERGEARTISTS_FAILED', $@);
 	}
 
-	$cb->({ items => [{ name => $message, type => 'text', showBriefly => 1 }] });
+	$cb->({ items => [{ name => $message, type => 'text' }] });
 }
 
 sub undoMove {
@@ -183,7 +183,7 @@ sub undoMove {
 		$message = cstring($client, 'PLUGIN_MERGEARTISTS_FAILED', $@);
 	}
 
-	$cb->({ items => [{ name => $message, type => 'text', showBriefly => 1 }] });
+	$cb->({ items => [{ name => $message, type => 'text' }] });
 }
 
 sub artistInfoMenu {
@@ -299,7 +299,7 @@ sub doArtistRule {
 		$message = cstring($client, 'PLUGIN_MERGEARTISTS_FAILED', $@);
 	}
 
-	$cb->({ items => [{ name => $message, type => 'text', showBriefly => 1 }] });
+	$cb->({ items => [{ name => $message, type => 'text' }] });
 }
 
 sub undoRuleItem {
@@ -311,7 +311,7 @@ sub undoRuleItem {
 		$message = cstring($client, 'PLUGIN_MERGEARTISTS_FAILED', $@);
 	}
 
-	$cb->({ items => [{ name => $message, type => 'text', showBriefly => 1 }] });
+	$cb->({ items => [{ name => $message, type => 'text' }] });
 }
 
 # Rename an artist. A name that another artist already has merges into it.
@@ -497,6 +497,11 @@ sub _libraryChanged {
 	Slim::Schema->wipeCaches;
 	Slim::Control::Queries->wipeCaches if Slim::Control::Queries->can('wipeCaches');
 	Slim::Control::Request::notifyFromArray(undef, ['library', 'changed', 1]);
+
+	# Material re-reads "serverstatus" (and so the last scan time) when it's
+	# pushed, which happens on any "rescan ..." notification, else only once a
+	# minute. Handlers of "rescan done" (scan queue, auto-rescan) don't match this.
+	Slim::Control::Request::notifyFromArray(undef, ['rescan', 'mergeartists']);
 }
 
 # Artists whose names differ from the album's artist only by case, accents,
