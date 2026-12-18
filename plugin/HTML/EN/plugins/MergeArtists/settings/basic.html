@@ -30,6 +30,34 @@
 		[% END %]
 	[% END %]
 
+	[% WRAPPER setting title="PLUGIN_MERGEARTISTS_RULES" desc="PLUGIN_MERGEARTISTS_RULES_DESC" %]
+		[% IF rules.size %]
+		<table>
+			<tr>
+				<th style="text-align: left; padding-right: 1em;">[% "PLUGIN_MERGEARTISTS_RULE_FROM" | string %]</th>
+				<th style="text-align: left; padding-right: 1em;">[% "PLUGIN_MERGEARTISTS_RULE_TYPE" | string %]</th>
+				<th style="text-align: left; padding-right: 1em;">[% "PLUGIN_MERGEARTISTS_RULE_TO" | string %]</th>
+				<th style="text-align: left; padding-right: 1em;">[% "PLUGIN_MERGEARTISTS_CREATED" | string %]</th>
+				<th style="text-align: center;">[% "PLUGIN_MERGEARTISTS_UNDO_COLUMN" | string %]</th>
+			</tr>
+			[% FOREACH r = rules %]
+			<tr>
+				<td style="padding-right: 1em;">[% r.from | html %]</td>
+				<td style="padding-right: 1em;">[% r.type | html %]</td>
+				<td style="padding-right: 1em;">[% r.to | html %]</td>
+				<td style="padding-right: 1em;">[% r.created | html %]</td>
+				<td style="text-align: center;">
+					<input type="hidden" name="rkey[% loop.index %]" value="[% r.key | html %]">
+					<input type="checkbox" name="rremove[% loop.index %]" value="1">
+				</td>
+			</tr>
+			[% END %]
+		</table>
+		[% ELSE %]
+			<p>[% "PLUGIN_MERGEARTISTS_RULES_NONE" | string %]</p>
+		[% END %]
+	[% END %]
+
 	[% WRAPPER setting title="PLUGIN_MERGEARTISTS_IGNORE_SORT" desc="PLUGIN_MERGEARTISTS_IGNORE_SORT_DESC" %]
 		<input type="checkbox" name="ignoreSortTags" id="ignoreSortTags" value="1" [% IF ignoreSortTags %]checked[% END %]>
 		<label for="ignoreSortTags">[% "PLUGIN_MERGEARTISTS_IGNORE_SORT_LABEL" | string %]</label>

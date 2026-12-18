@@ -38,7 +38,7 @@ sub startScan {
 
 	my $count = scalar keys %$overrides;
 
-	if ($count || Plugins::MergeArtists::Overrides->ignoreSortTags) {
+	if ($count || %{ Plugins::MergeArtists::Overrides->rules } || Plugins::MergeArtists::Overrides->ignoreSortTags) {
 		my $progress = $count && Slim::Utils::Progress->new({
 			type  => 'importer',
 			name  => 'plugin_mergeartists',

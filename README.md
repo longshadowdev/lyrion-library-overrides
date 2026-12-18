@@ -1,14 +1,16 @@
 # Merge Artists for Lyrion Music Server
 
-Move a release to a different album artist, so two spellings of the same artist
-become one: "Beatles" and "The Beatles", "AC/DC" and "ACDC", or "DAFT PUNK" from
-Spotify and "Daft Punk" from your files.
+Move a release to a different album artist, rename an artist, or merge two spellings
+of the same artist into one: "Beatles" and "The Beatles", "AC/DC" and "ACDC", or
+"DAFT PUNK" from Spotify and "Daft Punk" from your files.
 
 - Works for **local files and online libraries** (Spotty/Spotify, Qobuz, Tidal, Deezer…
   albums added to the LMS library). It doesn't edit tags, so it works where you can't.
 - Moves are stored as **overrides** and re-applied after every scan, including
   "Clear library and rescan everything" and online-library refreshes.
-- **Undo** at any time, from the album's menu or the settings page.
+- **Rename an artist** or **move all of an artist's albums** to another artist, including
+  albums added later.
+- **Undo** at any time, from the album's or artist's menu, or the settings page.
 - Optional: **ignore artist sort tags**, so artists sort by the name you see.
 
 ## Use
@@ -26,6 +28,26 @@ contributors are left alone: guest track artists, composers, conductors and band
 To undo, open the album's menu again and choose **Undo move (back to …)**. Or open
 the plugin's settings (*Settings → Manage Plugins → Merge Artists → Settings*), which
 list every moved album: tick **Undo** and save.
+
+### Rename an artist, or move all their albums
+
+Open an artist's menu (in Material: the artist's **⋮ / More** menu) and choose
+**Rename or merge artist…**:
+
+- **Rename artist**: type the new name and confirm. Handy for Spotify and other online
+  artists whose tags you can't edit, or to keep your files' tags as they are. If another
+  artist already has that name, you're offered to merge into it instead.
+- **Move all albums to …**: pick a suggested artist or search for one, and confirm.
+
+Both are stored as rules and re-applied after every scan, so albums the old name gets
+later (a new Spotify album, newly ripped files) follow too. Unlike moving a single album,
+a merge moves *every* credit of the artist: album artist, track artist on other artists'
+albums, composer and so on. The old artist disappears.
+
+To undo, open the menu of the artist it was renamed or merged into and choose
+**Undo rename** / **Undo merge**, or use the plugin's settings. Undoing a merge puts back
+what the artist had when you merged it. Albums it got later return after
+*Clear library and rescan everything*.
 
 ### Ignore artist sort tags
 

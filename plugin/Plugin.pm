@@ -1,8 +1,10 @@
 package Plugins::MergeArtists::Plugin;
 
-# Merge Artists - move a release to a different album artist.
+# Merge Artists - move a release to a different album artist, rename an
+# artist, or merge one artist into another.
 #
-# Adds "Move to another artist…" to every album's info ("More") menu. A move
+# Adds "Move to another artist…" to every album's info ("More") menu, and
+# "Rename or merge artist…" to every artist's. A move
 # is stored as an override keyed by a stable album key, applied to the
 # library database straight away, and re-applied after every scan, so it
 # survives rescans and works for online-library albums (Spotty etc.) whose
@@ -21,6 +23,7 @@ use Slim::Utils::Log;
 use Slim::Utils::Strings qw(cstring);
 
 use Plugins::MergeArtists::Apply;
+use Plugins::MergeArtists::Artists;
 use Plugins::MergeArtists::Overrides;
 
 my $log = Slim::Utils::Log->addLogCategory({
@@ -42,6 +45,11 @@ sub initPlugin {
 	Slim::Menu::AlbumInfo->registerInfoProvider( mergeartists => (
 		after => 'top',
 		func  => \&albumInfoMenu,
+	) );
+
+	Slim::Menu::ArtistInfo->registerInfoProvider( mergeartists => (
+		after => 'top',
+		func  => \&artistInfoMenu,
 	) );
 
 	# In-process rescans (auto-rescan, "rescan album") don't run post-scan
@@ -69,7 +77,7 @@ sub albumInfoMenu {
 
 	if ($override) {
 		push @items, {
-			name        => cstring($client, 'PLUGIN_MERGEARTISTS_UNDO', join(', ', @{ $override->{fromArtists} || [] })),
+			name        => cstring($client, 'PLUGIN_MERGEARTISTS_UNDO', _show(join(', ', @{ $override->{fromArtists} || [] }))),
 			type        => 'link',
 			url         => \&undoMove,
 			passthrough => [{ key => $key }],
@@ -78,7 +86,7 @@ sub albumInfoMenu {
 
 	for my $suggestion ( _similarArtists(\%current) ) {
 		push @items, {
-			name        => cstring($client, 'PLUGIN_MERGEARTISTS_MOVE_TO', $suggestion->{name}),
+			name        => cstring($client, 'PLUGIN_MERGEARTISTS_MOVE_TO', _show($suggestion->{name})),
 			type        => 'link',
 			url         => \&confirmMove,
 			passthrough => [{ album_id => $albumId, contributor_id => $suggestion->{id} }],
@@ -103,7 +111,12 @@ sub searchArtists {
 	my ( $client, $cb, $args, $pt ) = @_;
 
 	my $search = Slim::Utils::Text::ignoreCase($args->{search} // '', 1);
-	my %current = map { $_ => 1 } Plugins::MergeArtists::Apply->albumArtistIds($pt->{album_id});
+	utf8::encode($search) if utf8::is_utf8($search);
+
+	# Called for an album (move it) or an artist (move all its albums)
+	my %current = $pt->{artist_id}
+		? ($pt->{artist_id} => 1, Plugins::MergeArtists::Artists->_vaId => 1)
+		: map { $_ => 1 } Plugins::MergeArtists::Apply->albumArtistIds($pt->{album_id});
 
 	my $rows = length $search ? Slim::Schema->dbh->selectall_arrayref(q{
 		SELECT c.id, c.name, COUNT(DISTINCT ca.album)
@@ -118,10 +131,12 @@ sub searchArtists {
 	my @items = map {
 		my ($id, $name, $albums) = @$_;
 		{
-			name        => cstring($client, 'PLUGIN_MERGEARTISTS_ARTIST_ALBUMS', $name, $albums),
+			name        => cstring($client, 'PLUGIN_MERGEARTISTS_ARTIST_ALBUMS', _show($name), $albums),
 			type        => 'link',
-			url         => \&confirmMove,
-			passthrough => [{ album_id => $pt->{album_id}, contributor_id => $id }],
+			url         => $pt->{artist_id} ? \&confirmMerge : \&confirmMove,
+			passthrough => [ $pt->{artist_id}
+				? { artist_id => $pt->{artist_id}, contributor_id => $id }
+				: { album_id => $pt->{album_id}, contributor_id => $id } ],
 		};
 	} grep { !$current{$_->[0]} } @$rows;
 
@@ -139,7 +154,7 @@ sub confirmMove {
 	my $to = Plugins::MergeArtists::Apply->contributorName($pt->{contributor_id});
 
 	$cb->({ items => [{
-		name        => cstring($client, 'PLUGIN_MERGEARTISTS_CONFIRM', $title, $to),
+		name        => cstring($client, 'PLUGIN_MERGEARTISTS_CONFIRM', _show($title), _show($to)),
 		type        => 'link',
 		url         => \&doMove,
 		passthrough => [$pt],
@@ -171,6 +186,220 @@ sub undoMove {
 	$cb->({ items => [{ name => $message, type => 'text', showBriefly => 1 }] });
 }
 
+sub artistInfoMenu {
+	my ( $client, $url, $artist ) = @_;
+
+	return unless $artist && $artist->id;
+
+	my $id = $artist->id;
+	my $artists = 'Plugins::MergeArtists::Artists';
+	return if $artists->isVariousArtists($id);
+
+	my $name = Plugins::MergeArtists::Apply->contributorName($id);
+	return unless defined $name;
+
+	my $rules = Plugins::MergeArtists::Overrides->rules;
+	my @items;
+
+	# Undo for rules that renamed or merged other artists into this one
+	for my $key (sort { lc($rules->{$a}{fromName}) cmp lc($rules->{$b}{fromName}) } grep { $rules->{$_}{toName} eq $name } keys %$rules) {
+		my $rule = $rules->{$key};
+		push @items, {
+			name        => cstring($client, $rule->{type} eq 'rename' ? 'PLUGIN_MERGEARTISTS_RULE_UNDO_RENAME' : 'PLUGIN_MERGEARTISTS_RULE_UNDO_MERGE', _show($rule->{fromName})),
+			type        => 'link',
+			url         => \&undoRuleItem,
+			passthrough => [{ key => $key }],
+		};
+	}
+
+	push @items, {
+		name        => cstring($client, 'PLUGIN_MERGEARTISTS_RENAME'),
+		type        => 'search',
+		url         => \&confirmRename,
+		passthrough => [{ artist_id => $id }],
+	};
+
+	for my $suggestion ( _similarArtists({ $id => 1 }) ) {
+		next if $artists->isVariousArtists($suggestion->{id});
+		push @items, {
+			name        => cstring($client, 'PLUGIN_MERGEARTISTS_MERGE_TO', _show($suggestion->{name})),
+			type        => 'link',
+			url         => \&confirmMerge,
+			passthrough => [{ artist_id => $id, contributor_id => $suggestion->{id} }],
+		};
+	}
+
+	push @items, {
+		name        => cstring($client, 'PLUGIN_MERGEARTISTS_MERGE_SEARCH'),
+		type        => 'search',
+		url         => \&searchArtists,
+		passthrough => [{ artist_id => $id }],
+	};
+
+	return {
+		name  => cstring($client, 'PLUGIN_MERGEARTISTS_ARTIST_MENU'),
+		type  => 'link',
+		items => \@items,
+	};
+}
+
+sub confirmRename {
+	my ( $client, $cb, $args, $pt ) = @_;
+
+	my $new = _input($args->{search});
+	my $old = Plugins::MergeArtists::Apply->contributorName($pt->{artist_id});
+
+	if (!length $new || !defined $old || $new eq $old) {
+		$cb->({ items => [{ name => cstring($client, 'PLUGIN_MERGEARTISTS_SAME_NAME'), type => 'text' }] });
+		return;
+	}
+
+	# Renaming to an existing artist's name merges into it
+	my ($existing) = Plugins::MergeArtists::Artists->idsNamed($new, $pt->{artist_id});
+	if ($existing) {
+		return confirmMerge($client, $cb, $args, { artist_id => $pt->{artist_id}, contributor_id => $existing });
+	}
+
+	$cb->({ items => [{
+		name        => cstring($client, 'PLUGIN_MERGEARTISTS_CONFIRM_RENAME', _show($old), _show($new)),
+		type        => 'link',
+		url         => \&doArtistRule,
+		passthrough => [{ artist_id => $pt->{artist_id}, new_name => $new }],
+		nextWindow  => 'refresh',
+	}] });
+}
+
+sub confirmMerge {
+	my ( $client, $cb, $args, $pt ) = @_;
+
+	my $apply = 'Plugins::MergeArtists::Apply';
+
+	$cb->({ items => [{
+		name        => cstring($client, 'PLUGIN_MERGEARTISTS_CONFIRM_MERGE',
+			_show($apply->contributorName($pt->{artist_id})),
+			_show($apply->contributorName($pt->{contributor_id})),
+			Plugins::MergeArtists::Artists->albumCount($pt->{artist_id})),
+		type        => 'link',
+		url         => \&doArtistRule,
+		passthrough => [$pt],
+		nextWindow  => 'refresh',
+	}] });
+}
+
+sub doArtistRule {
+	my ( $client, $cb, $args, $pt ) = @_;
+
+	my $message = eval {
+		defined $pt->{new_name}
+			? __PACKAGE__->renameArtist($pt->{artist_id}, $pt->{new_name}, $client)
+			: __PACKAGE__->mergeArtist($pt->{artist_id}, $pt->{contributor_id}, $client)
+	};
+	if ($@) {
+		$log->error("Renaming or merging artist $pt->{artist_id} failed: $@");
+		$message = cstring($client, 'PLUGIN_MERGEARTISTS_FAILED', $@);
+	}
+
+	$cb->({ items => [{ name => $message, type => 'text', showBriefly => 1 }] });
+}
+
+sub undoRuleItem {
+	my ( $client, $cb, $args, $pt ) = @_;
+
+	my $message = eval { __PACKAGE__->undoRule($pt->{key}, $client) };
+	if ($@) {
+		$log->error("Undoing artist rule $pt->{key} failed: $@");
+		$message = cstring($client, 'PLUGIN_MERGEARTISTS_FAILED', $@);
+	}
+
+	$cb->({ items => [{ name => $message, type => 'text', showBriefly => 1 }] });
+}
+
+# Rename an artist. A name that another artist already has merges into it.
+sub renameArtist {
+	my ( $class, $id, $newName, $client ) = @_;
+
+	my ($existing) = Plugins::MergeArtists::Artists->idsNamed($newName, $id);
+	return $class->mergeArtist($id, $existing, $client) if $existing;
+
+	return $class->_addRule($id, $newName, undef, $client);
+}
+
+# Move all of an artist's albums (and every other credit) to another artist.
+sub mergeArtist {
+	my ( $class, $id, $toId, $client ) = @_;
+
+	my $toName = Plugins::MergeArtists::Apply->contributorName($toId) // die "unknown artist $toId\n";
+	die "can't merge an artist into itself\n" if $id == $toId;
+
+	return $class->_addRule($id, $toName, $toId, $client);
+}
+
+sub _addRule {
+	my ( $class, $id, $toName, $toId, $client ) = @_;
+
+	my $artists  = 'Plugins::MergeArtists::Artists';
+	my $fromName = Plugins::MergeArtists::Apply->contributorName($id) // die "unknown artist $id\n";
+	die "can't change Various Artists\n" if $artists->isVariousArtists($id) || ($toId && $artists->isVariousArtists($toId));
+
+	# Renaming or merging back to where an artist came from is an undo
+	my $rules = Plugins::MergeArtists::Overrides->rules;
+	my $back  = $artists->ruleKey($toName);
+	if ($rules->{$back} && $rules->{$back}{toName} eq $fromName) {
+		return $class->undoRule($back, $client);
+	}
+
+	my $albums = $artists->albumCount($id);
+	my $rule = {
+		fromName => $fromName,
+		toName   => $toName,
+		type     => $toId ? 'merge' : 'rename',
+		created  => time(),
+		undo     => $artists->snapshot($id, $toId),
+	};
+
+	Plugins::MergeArtists::Overrides->setRule($artists->ruleKey($fromName), $rule);
+	$artists->applyRule($rule);
+	_libraryChanged();
+
+	main::INFOLOG && $log->is_info && $log->info("Added artist rule: $rule->{type} '$fromName' -> '$toName'");
+
+	return $toId
+		? cstring($client, 'PLUGIN_MERGEARTISTS_MERGED', _show($fromName), _show($toName), $albums)
+		: cstring($client, 'PLUGIN_MERGEARTISTS_RENAMED', _show($fromName), _show($toName));
+}
+
+sub undoRule {
+	my ( $class, $key, $client ) = @_;
+
+	my $rule = Plugins::MergeArtists::Overrides->removeRule($key)
+		or return cstring($client, 'PLUGIN_MERGEARTISTS_NO_OVERRIDE');
+
+	Plugins::MergeArtists::Artists->undo($rule);
+	_libraryChanged();
+
+	main::INFOLOG && $log->is_info && $log->info("Undid artist rule: $rule->{type} '$rule->{fromName}' -> '$rule->{toName}'");
+
+	return cstring($client, $rule->{type} eq 'rename' ? 'PLUGIN_MERGEARTISTS_RULE_UNDONE_RENAME' : 'PLUGIN_MERGEARTISTS_RULE_UNDONE_MERGE',
+		_show($rule->{fromName}), _show($rule->{toName}));
+}
+
+# Names from the database are UTF-8 bytes; menus and messages want characters.
+sub _show {
+	my $s = shift;
+	return $s unless defined $s;
+	utf8::decode($s);
+	return $s;
+}
+
+# Text typed by the user, as UTF-8 bytes like the database's names.
+sub _input {
+	my $s = shift // '';
+	$s =~ s/^\s+|\s+$//g;
+	$s =~ s/\s+/ /g;
+	utf8::encode($s) if utf8::is_utf8($s);
+	return $s;
+}
+
 # Move an album to a contributor, store the override and apply it.
 # Returns a message for the user.
 sub move {
@@ -188,7 +417,7 @@ sub move {
 	}
 
 	my @from = grep { $_ != $toId } $apply->albumArtistIds($albumId);
-	return cstring($client, 'PLUGIN_MERGEARTISTS_ALREADY', $title, $toName) unless @from;
+	return cstring($client, 'PLUGIN_MERGEARTISTS_ALREADY', _show($title), _show($toName)) unless @from;
 
 	Plugins::MergeArtists::Overrides->set($key, {
 		title       => $title,
@@ -206,7 +435,7 @@ sub move {
 
 	main::INFOLOG && $log->is_info && $log->info("Moved '$title' ($key) to '$toName'");
 
-	return cstring($client, 'PLUGIN_MERGEARTISTS_DONE', $title, $toName);
+	return cstring($client, 'PLUGIN_MERGEARTISTS_DONE', _show($title), _show($toName));
 }
 
 # Remove an override and put its album(s) back the way they were.
@@ -218,11 +447,13 @@ sub undo {
 
 	my $apply = 'Plugins::MergeArtists::Apply';
 	$apply->restore($_, $override->{undo}) for $apply->findAlbums($key, $override->{title});
+	# An original artist that has since been renamed or merged follows its rule
+	Plugins::MergeArtists::Artists->applyRule($_) for values %{ Plugins::MergeArtists::Overrides->rules };
 	_libraryChanged();
 
 	main::INFOLOG && $log->is_info && $log->info("Undid override for '$override->{title}' ($key)");
 
-	return cstring($client, 'PLUGIN_MERGEARTISTS_UNDONE', $override->{title}, join(', ', @{ $override->{fromArtists} || [] }));
+	return cstring($client, 'PLUGIN_MERGEARTISTS_UNDONE', _show($override->{title}), _show(join(', ', @{ $override->{fromArtists} || [] })));
 }
 
 sub reapplyAll {
