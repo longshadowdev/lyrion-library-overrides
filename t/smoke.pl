@@ -167,7 +167,9 @@ sub textkey {
 }
 my $settingsUrl = "http://localhost:$port/plugins/MergeArtists/settings/basic.html";
 ok(textkey('David Hillyard') eq 'H', 'ALBUMARTISTSORT "Hillyard, David" used by default');
+my $lastscan = lms('serverstatus', 0, 0)->{lastscan};
 my $saved = $http->post_form($settingsUrl, { saveSettings => 1, ignoreSortTags => 1 });
+ok(lms('serverstatus', 0, 0)->{lastscan} > $lastscan, 'last scan time bumped, so Material drops its cached lists');
 ok($saved->{success} && $saved->{content} =~ /updated the sort name of [1-9]/, 'ticking the setting resets sort names');
 ok($saved->{content} =~ /name="ignoreSortTags"[^>]*checked/, 'setting shown as ticked');
 ok(textkey('David Hillyard') eq 'D', '"David Hillyard" sorts under D');

@@ -155,6 +155,10 @@ Spaces instead of tabs break loading silently, and `scripts/check.sh` catches th
 - `$prefs->set` writes the file about 10 seconds later. The scanner is a separate process
   that reads the pref files, so call `$prefs->savenow` when a scan might start straight away
   and must see the change. Never write prefs from the scanner: the server would overwrite it.
+- Material (and other clients) cache browse lists keyed on the server's last scan time
+  (`serverstatus` → `lastscan`). After changing the library outside a scan, bump
+  `metainformation.lastRescanTime` or they keep showing stale lists. `Plugin::_libraryChanged`
+  does this.
 - Info-menu item ids (`item_id:` in `albuminfo items`) are positions. They change when the
   menu's contents change, so look items up by name in tests.
 - In Perl test helpers like `ok($cond, $desc)`, a failed `=~` in list context returns `()`
