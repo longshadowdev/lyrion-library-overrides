@@ -22,7 +22,8 @@ use Slim::Utils::Prefs;
 
 my $prefs = preferences('plugin.mergeartists');
 
-$prefs->init({ overrides => {}, ignoreSortTags => 0 });
+# artistRules: hash keyed by Artists::ruleKey (see Artists.pm for the fields)
+$prefs->init({ overrides => {}, artistRules => {}, ignoreSortTags => 0 });
 
 # Sort artists by their shown name instead of ALBUMARTISTSORT/ARTISTSORT tags.
 sub ignoreSortTags {
@@ -36,7 +37,60 @@ sub setIgnoreSortTags {
 }
 
 sub all {
-	return $prefs->get('overrides') || {};
+	return _bytes($prefs->get('overrides') || {});
+}
+
+sub rules {
+	return _bytes($prefs->get('artistRules') || {});
+}
+
+sub getRule {
+	my ($class, $key) = @_;
+	return unless defined $key;
+	return rules()->{$key};
+}
+
+sub setRule {
+	my ($class, $key, $rule) = @_;
+
+	my $all = rules();
+	$all->{$key} = $rule;
+	$prefs->set(artistRules => $all);
+	_flush();
+}
+
+sub removeRule {
+	my ($class, $key) = @_;
+
+	my $all = rules();
+	my $removed = delete $all->{$key};
+	$prefs->set(artistRules => $all);
+	_flush();
+
+	return $removed;
+}
+
+# Names and URLs are stored as UTF-8 bytes, the form LMS's database returns
+# them in. YAML reads them back as characters (one per byte), which the
+# database driver would encode a second time, so turn them back into bytes.
+# Returns a copy.
+sub _bytes {
+	my $data = Storable::dclone(shift);
+	_downgrade($data);
+	return $data;
+}
+
+sub _downgrade {
+	my $ref = ref $_[0];
+	if ($ref eq 'HASH') {
+		_downgrade($_) for values %{ $_[0] };
+	}
+	elsif ($ref eq 'ARRAY') {
+		_downgrade($_) for @{ $_[0] };
+	}
+	elsif (!$ref && defined $_[0]) {
+		utf8::downgrade($_[0], 1);
+	}
 }
 
 sub get {

@@ -6,7 +6,7 @@ PLUGIN_MERGEARTISTS
 	EN	Merge Artists
 
 PLUGIN_MERGEARTISTS_DESC
-	EN	Move a release to a different album artist, so two spellings of the same artist merge. Works for local files and online libraries (Spotty etc.), and survives rescans.
+	EN	Move a release to a different album artist, rename an artist, or merge two spellings of the same artist. Works for local files and online libraries (Spotty etc.), and survives rescans.
 
 PLUGIN_MERGEARTISTS_MENU
 	EN	Move to another artist…
@@ -97,3 +97,66 @@ PLUGIN_MERGEARTISTS_SORT_UPDATED
 
 PLUGIN_MERGEARTISTS_SORT_RESCAN
 	EN	Artist sort tags are used again after the next "Clear library and rescan everything".
+
+PLUGIN_MERGEARTISTS_ARTIST_MENU
+	EN	Rename or merge artist…
+
+PLUGIN_MERGEARTISTS_RENAME
+	EN	Rename artist
+
+PLUGIN_MERGEARTISTS_MERGE_TO
+	EN	Move all albums to %s
+
+PLUGIN_MERGEARTISTS_MERGE_SEARCH
+	EN	Move all albums to… (search for an artist)
+
+PLUGIN_MERGEARTISTS_CONFIRM_RENAME
+	EN	Rename "%s" to "%s"
+
+PLUGIN_MERGEARTISTS_CONFIRM_MERGE
+	EN	Move all albums of %s to %s (%s albums)
+
+PLUGIN_MERGEARTISTS_RENAMED
+	EN	"%s" is now called "%s". To undo, use this artist's menu or the plugin settings.
+
+PLUGIN_MERGEARTISTS_MERGED
+	EN	Moved all albums of %s to %s (%s albums). To undo, use the artist's menu or the plugin settings.
+
+PLUGIN_MERGEARTISTS_SAME_NAME
+	EN	Type the new name. It must be different from the current one.
+
+PLUGIN_MERGEARTISTS_RULE_UNDO_RENAME
+	EN	Undo rename (back to %s)
+
+PLUGIN_MERGEARTISTS_RULE_UNDO_MERGE
+	EN	Undo merge (%s back as a separate artist)
+
+PLUGIN_MERGEARTISTS_RULE_UNDONE_RENAME
+	EN	"%2$s" is called "%1$s" again.
+
+PLUGIN_MERGEARTISTS_RULE_UNDONE_MERGE
+	EN	%s is a separate artist again. Albums it got after the merge return after a full rescan.
+
+PLUGIN_MERGEARTISTS_RULES
+	EN	Renamed and merged artists
+
+PLUGIN_MERGEARTISTS_RULES_DESC
+	EN	Artists you renamed, or whose albums you moved to another artist, from an artist's menu ("More" in Material). These are re-applied after every scan, including to albums added later. Tick Undo and save to reverse one.
+
+PLUGIN_MERGEARTISTS_RULE_FROM
+	EN	Artist
+
+PLUGIN_MERGEARTISTS_RULE_TO
+	EN	Now
+
+PLUGIN_MERGEARTISTS_RULE_TYPE
+	EN	Change
+
+PLUGIN_MERGEARTISTS_TYPE_RENAME
+	EN	Renamed
+
+PLUGIN_MERGEARTISTS_TYPE_MERGE
+	EN	Merged
+
+PLUGIN_MERGEARTISTS_RULES_NONE
+	EN	No artists have been renamed or merged yet.

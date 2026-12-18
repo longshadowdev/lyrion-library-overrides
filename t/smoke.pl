@@ -5,7 +5,9 @@
 # Library (t/music): "The Beatles" - Abbey Road, "Beatles" - Revolver (track 3
 # by guest "Billy Preston"), "Daft Punk" - Homework. An online-library album
 # "Discovery" by "DAFT PUNK" is inserted with t/insert-online-album.pl.
-# "David Hillyard" - Test Album has ALBUMARTISTSORT "Hillyard, David".
+# "David Hillyard" - Test Album has ALBUMARTISTSORT "Hillyard, David" and a
+# guest track by "Ramones". "Ramones" has two albums, "The Ramones" one.
+# "Björk" - Debut is for a non-ASCII rename.
 use strict;
 use warnings;
 
@@ -157,6 +159,118 @@ $discovery = album('Discovery');
 my @albumArtists = sort map { $_->{artist} } @{ lms('artists', 0, 100, "album_id:$discovery->{id}")->{artists_loop} || [] };
 ok("@albumArtists" eq 'Daft Punk', 'after a Spotty refresh the album has only the new artist (got: ' . join(', ', @albumArtists) . ')');
 ok(!has_artist('DAFT PUNK'), '"DAFT PUNK" still gone after a Spotty refresh');
+
+print "== artist menu: move all albums (merge)\n";
+sub artist_id {
+	my $n = shift;
+	my ($a) = grep { $_->{artist} eq $n } @{ lms('artists', 0, 100, 'include_online_only_artists:1')->{artists_loop} || [] };
+	return $a && $a->{id};
+}
+sub amenu {
+	my ($artistId, $itemId, @extra) = @_;
+	return @{ lms('artistinfo', 'items', 0, 100, "artist_id:$artistId", ($itemId ? "item_id:$itemId" : ()), @extra)->{loop_loop} || [] };
+}
+# Open "Rename or merge artist…" for an artist and return (artist id, items)
+sub artist_menu {
+	my $name = shift;
+	my $id = artist_id($name) or return;
+	my $top = find_item(qr/^Rename or merge artist/, amenu($id)) or return;
+	return ($id, amenu($id, $top->{id}));
+}
+sub albums_of {
+	my $name = shift;
+	my $id = artist_id($name) or return '';
+	return join(', ', sort map { $_->{album} } @{ lms('albums', 0, 100, "artist_id:$id", 'role_id:ALBUMARTIST', 'tags:l')->{albums_loop} || [] });
+}
+sub track_artist {
+	my $title = shift;
+	my ($t) = grep { $_->{title} eq $title } @{ lms('titles', 0, 200, 'tags:a')->{titles_loop} || [] };
+	return $t ? $t->{artist} : '';
+}
+
+ok(albums_of('Ramones') eq 'Road to Ruin, Rocket to Russia', '"Ramones" has two albums (got: ' . albums_of('Ramones') . ')');
+ok(track_artist('Guest Song') eq 'Ramones', '"Ramones" is a guest on another album');
+my ($rid, @items) = artist_menu('Ramones');
+ok($rid, 'artist menu has "Rename or merge artist…"');
+my $merge = find_item(qr/^Move all albums to The Ramones$/, @items);
+ok($merge, '"The Ramones" suggested for "Ramones"');
+my ($mconfirm) = amenu($rid, $merge->{id});
+ok($mconfirm && $mconfirm->{name} eq 'Move all albums of Ramones to The Ramones (2 albums)', 'merge confirm names both artists and the album count');
+my ($mdone) = amenu($rid, $mconfirm->{id});
+ok($mdone && $mdone->{name} =~ /^Moved all albums of Ramones to The Ramones/, 'merge reports success');
+ok(!has_artist('Ramones'), '"Ramones" gone from artists');
+ok(albums_of('The Ramones') eq 'Leave Home, Road to Ruin, Rocket to Russia', 'all albums under "The Ramones"');
+ok(track_artist('Guest Song') eq 'The Ramones', 'guest credit on another album merged too');
+
+lms('wipecache');
+wait_scan();
+ok(!has_artist('Ramones'), 'merge survives clear library & rescan');
+ok(albums_of('The Ramones') eq 'Leave Home, Road to Ruin, Rocket to Russia', 'albums still under "The Ramones" after rescan');
+ok(track_artist('Guest Song') eq 'The Ramones', 'guest credit still merged after rescan');
+
+my ($trid, @titems) = artist_menu('The Ramones');
+my $munfo = find_item(qr/^Undo merge \(Ramones back as a separate artist\)$/, @titems);
+ok($munfo, 'target artist menu offers undo');
+($mdone) = amenu($trid, $munfo->{id});
+ok($mdone && $mdone->{name} =~ /Ramones is a separate artist again/, 'undo merge reports success');
+ok(albums_of('Ramones') eq 'Road to Ruin, Rocket to Russia', '"Ramones" has its two albums back');
+ok(albums_of('The Ramones') eq 'Leave Home', '"The Ramones" keeps only its own album');
+ok(track_artist('Guest Song') eq 'Ramones', 'guest credit back');
+
+print "== artist menu: rename\n";
+my $bjork = "Bj\x{f6}rk";
+my $full  = "Bj\x{f6}rk Gu\x{f0}mundsd\x{f3}ttir";
+my ($bid, @bitems) = artist_menu($bjork);
+my $rename = find_item(qr/^Rename artist$/, @bitems);
+ok($rename, 'artist menu has "Rename artist"');
+my ($rconfirm) = amenu($bid, $rename->{id}, "search:$full");
+ok($rconfirm && $rconfirm->{name} eq "Rename \"$bjork\" to \"$full\"", 'rename confirm shows old and new name (non-ASCII)');
+my ($rdone) = amenu($bid, $rconfirm->{id}, "search:$full");
+ok($rdone && $rdone->{name} =~ /is now called/, 'rename reports success');
+ok(!has_artist($bjork) && has_artist($full), 'artist shown under the new name');
+ok(albums_of($full) eq 'Debut', 'album follows the rename');
+lms('wipecache');
+wait_scan();
+ok(!has_artist($bjork) && has_artist($full), 'rename survives clear library & rescan');
+my $settings = $http->get("http://localhost:$port/plugins/MergeArtists/settings/basic.html");
+ok($settings->{content} =~ /Ramones/ ? 0 : 1, 'undone merge no longer listed in settings');
+{
+	my $c = $settings->{content};
+	utf8::decode($c);
+	ok(index($c, $full) >= 0 && $c =~ /Renamed/, 'settings list the rename with the right characters');
+}
+my ($fid, @fitems) = artist_menu($full);
+my $runfo = find_item(qr/^Undo rename/, @fitems);
+ok($runfo && $runfo->{name} eq "Undo rename (back to $bjork)", 'renamed artist offers undo');
+($rdone) = amenu($fid, $runfo->{id});
+ok(has_artist($bjork) && !has_artist($full), 'undo rename restores the old name');
+
+print "== rename to an existing name merges\n";
+($rid, @items) = artist_menu('Ramones');
+$rename = find_item(qr/^Rename artist$/, @items);
+($rconfirm) = amenu($rid, $rename->{id}, 'search:The Ramones');
+ok($rconfirm && $rconfirm->{name} eq 'Move all albums of Ramones to The Ramones (2 albums)', 'renaming to an existing artist offers a merge');
+
+print "== online artist rename (extid)\n";
+my $insert2 = sub {
+	system(@run, 'env', "LMS_DIR=$ENV{LMS_DIR}", 'LC_ALL=C.UTF-8', $^X, "-I$Bin/../scripts/lib", '-MLMSCheckEnv',
+		"$Bin/insert-online-album.pl", @_, $db, 'spotify:album:TEST2', 'London Calling', 'THE CLASH', 'Train in Vain') == 0
+		or die "insert-online-album.pl failed\n";
+};
+$insert2->();
+lms('rescan', 'onlinelibrary');
+wait_scan();
+my ($cid, @citems) = artist_menu('THE CLASH');
+$rename = find_item(qr/^Rename artist$/, @citems);
+($rconfirm) = amenu($cid, $rename->{id}, 'search:The Clash');
+ok($rconfirm && $rconfirm->{name} eq 'Rename "THE CLASH" to "The Clash"', 'case-only rename of an online artist');
+amenu($cid, $rconfirm->{id}, 'search:The Clash');
+ok(has_artist('The Clash') && !has_artist('THE CLASH'), 'online artist renamed');
+$insert2->('--refresh');
+lms('rescan', 'onlinelibrary');
+wait_scan();
+ok(has_artist('The Clash') && !has_artist('THE CLASH'), 'still renamed after a Spotty refresh re-adds the old name');
+ok(albums_of('The Clash') eq 'London Calling', 'online album under the new name');
 
 print "== ignore artist sort tags\n";
 # textkey is the first letter of the artist's sort name (the A-Z jump bar)

@@ -354,6 +354,14 @@ sub applyAll {
 
 	my $changed = 0;
 
+	# Artist renames and merges first, so album moves below land on the final name
+	require Plugins::MergeArtists::Artists;
+	my $artists = 'Plugins::MergeArtists::Artists';
+	my $rules   = Plugins::MergeArtists::Overrides->rules;
+	for my $rule (sort { ($a->{created} || 0) <=> ($b->{created} || 0) } values %$rules) {
+		$changed += $artists->applyRule($rule);
+	}
+
 	for my $key (sort keys %$overrides) {
 		my $o = $overrides->{$key};
 		$progress->update($o->{title}) if $progress;
@@ -364,8 +372,10 @@ sub applyAll {
 			next;
 		}
 
-		my $toId = $class->contributorId($o->{toArtist}, $o->{toMbid}, 1) or next;
-		my @originalIds = $class->contributorIdsByName(@{ $o->{fromArtists} || [] });
+		# The target may have been renamed or merged since
+		my $toName = $artists->resolveName($o->{toArtist}, $rules);
+		my $toId = $class->contributorId($toName, $toName eq $o->{toArtist} ? $o->{toMbid} : undef, 1) or next;
+		my @originalIds = $class->contributorIdsByName(map { $_, $artists->resolveName($_, $rules) } @{ $o->{fromArtists} || [] });
 
 		for my $albumId (@albums) {
 			$changed++ if $class->moveAlbum($albumId, $toId, @originalIds);

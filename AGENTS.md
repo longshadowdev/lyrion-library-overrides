@@ -9,10 +9,11 @@ every scan. See README.md for the user view.
 | --- | --- |
 | `plugin/Plugin.pm` | Server: album info menu (suggestions, search, confirm, undo), `move`/`undo`, re-apply on `rescan done` |
 | `plugin/Apply.pm` | Shared: stable album keys, SQL for move/snapshot/restore, `applyAll`, `hideIfEmpty`, `resetSortNames` ("ignore artist sort tags" pref) |
+| `plugin/Artists.pm` | Shared: artist rules (rename / merge), `applyRule`, `merge` (re-points every reference, then deletes), snapshot/undo |
 | `plugin/Overrides.pm` | Shared: prefs storage (`plugin.mergeartists` → `overrides`), keyed by album key. Only the server writes, and flushes at once |
 | `plugin/Importer.pm` | Scanner: post-scan importer (weight 95) that calls `applyAll` |
 | `plugin/Settings.pm` | Settings page listing overrides, with undo and re-apply |
-| `t/smoke.pl` | End-to-end test: suggestion, move, wipe+rescan, undo, online `extid` album, settings page |
+| `t/smoke.pl` | End-to-end test: suggestion, move, wipe+rescan, undo, online `extid` album, artist rename/merge, sort tags, settings page |
 | `t/music/` | Fixture library (~200-byte FLACs) |
 | `t/insert-online-album.pl` | Inserts or resets an album the way online importers store it (`extid`, `spotify://` URLs) |
 
@@ -21,6 +22,13 @@ Invariants:
   both the scanner importer and the server's `rescan done` hook call it.
 - It only touches roles ARTIST/ALBUMARTIST/TRACKARTIST (1/5/6), and only rows of the
   album's current album artist(s).
+- Artist rules run before album overrides in `applyAll`; an album override's `toArtist`
+  is resolved through the rules (`Artists::resolveName`).
+- Names in prefs and in SQL are UTF-8 **bytes** (LMS's DBI handle has no `sqlite_unicode`).
+  `Overrides` turns names YAML loaded as characters back into bytes. Decode only for
+  display (`_show`), and encode user input (`_input`).
+- `PRAGMA foreign_keys` is on: `works.composer` cascades when a contributor is deleted,
+  so re-point references before deleting one.
 - Never store row ids in overrides. Use names, MBIDs, `extid` or URLs.
 - When testing menus with `albuminfo items`, look the item id up by name each time:
   the album menu's item positions change after a move.
