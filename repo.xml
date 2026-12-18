@@ -9,13 +9,13 @@
     <title lang="EN">Merge Artists</title>
   </details>
   <plugins>
-    <plugin name="MergeArtists" version="0.2.1" minTarget="8.3" maxTarget="*">
+    <plugin name="MergeArtists" version="0.3.0" minTarget="8.3" maxTarget="*">
       <title lang="EN">Merge Artists</title>
       <desc lang="EN">Move a release to a different album artist, rename an artist, or merge two spellings of the same artist. Works for local files and online libraries (Spotty etc.), and survives rescans.</desc>
       <creator>longshadowdev</creator>
       <link>https://github.com/longshadowdev/lyrion-merge-artists</link>
-      <url>https://github.com/longshadowdev/lyrion-merge-artists/releases/download/0.2.1/MergeArtists-0.2.1.zip</url>
-      <sha>d87378237e83fbaddeac7eb3faf7b1d059b6c6c2</sha>
+      <url>https://github.com/longshadowdev/lyrion-merge-artists/releases/download/0.3.0/MergeArtists-0.3.0.zip</url>
+      <sha>b0b126f89195e9aae659db08fd32cdca8410ae0e</sha>
     </plugin>
   </plugins>
 </extensions>
