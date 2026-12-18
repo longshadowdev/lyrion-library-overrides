@@ -16,6 +16,7 @@ use strict;
 
 use base qw(Slim::Plugin::Base);
 
+use Slim::Music::Import;
 use Slim::Utils::Log;
 use Slim::Utils::Strings qw(cstring);
 
@@ -252,6 +253,15 @@ sub resetSortNames {
 }
 
 sub _libraryChanged {
+	# Clients such as Material cache browse lists until the server's "last scan"
+	# time changes, so bump it or they keep showing the old artists and order.
+	# Written with plain SQL: Slim::Music::Import->setLastScanTime goes through
+	# DBIx::Class and didn't change the stored value when called from here.
+	my $dbh  = Slim::Schema->dbh;
+	my $last = Slim::Music::Import->lastScanTime || 0;
+	my $now  = time;
+	$dbh->do("UPDATE metainformation SET value = ? WHERE name = 'lastRescanTime'", undef, $now > $last ? $now : $last + 1);
+
 	Slim::Schema->forceCommit;
 	Slim::Schema->wipeCaches;
 	Slim::Control::Queries->wipeCaches if Slim::Control::Queries->can('wipeCaches');
