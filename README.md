@@ -1,103 +1,111 @@
-# Merge Artists for Lyrion Music Server
+# Library Overrides for Lyrion Music Server
 
-Move a release to a different album artist, rename an artist, or merge two spellings
-of the same artist into one: "Beatles" and "The Beatles", "AC/DC" and "ACDC", or
-"DAFT PUNK" from Spotify and "Daft Punk" from your files.
+Override how artists and albums appear in your Lyrion library without touching your tags.
+Overrides work for local files and for Spotify (Spotty) and other online sources, and
+they survive every rescan.
 
-- Works for **local files and online libraries** (Spotty/Spotify, Qobuz, Tidal, Deezer…
-  albums added to the LMS library). It doesn't edit tags, so it works where you can't.
-- Moves are stored as **overrides** and re-applied after every scan, including
-  "Clear library and rescan everything" and online-library refreshes.
-- **Rename an artist** or **move all of an artist's albums** to another artist, including
-  albums added later.
-- **Undo** at any time, from the album's or artist's menu, or the settings page.
-- Optional: **ignore artist sort tags**, so artists sort by the name you see.
+## Why overrides
 
-## Use
+Lyrion builds your library from tags, and some of what it shows can't be fixed by
+editing them:
 
-1. Open an album's menu (in Material: the album's **⋮ / More** menu) and choose
-   **Move to another artist…**
-2. Pick a suggestion (artists whose names differ only by case, accents, punctuation,
-   "The" or "&"/"and"), or **Search for an artist**.
-3. Confirm **Move "Album" to Artist**.
+- **Artist names.** When files carry MusicBrainz artist IDs, Lyrion names the artist after
+  the *first* file it scanned with that ID. Different spellings in your other files'
+  (album) artist tags are ignored.
+- **Sort order.** Lyrion keeps one sort name per artist, taken from whichever of their
+  tracks it happened to scan with a sort tag. One odd ARTISTSORT/ALBUMARTISTSORT tag among
+  hundreds of tracks decides where the artist is filed.
+- **Online services.** You can't edit the tags of albums from Spotify and other services
+  in your library.
 
-The album, its tracks' artist and album artist entries now point to the new artist.
-The old artist disappears from browsing once none of its albums are left. Other
-contributors are left alone: guest track artists, composers, conductors and bands.
+The usual result is clutter: "Beatles" and "The Beatles", "DAFT PUNK" from Spotify next to
+"Daft Punk" from your files, an artist filed under the wrong letter.
 
-To undo, open the album's menu again and choose **Undo move (back to …)**. Or open
-the plugin's settings (*Settings → Manage Plugins → Merge Artists → Settings*), which
-list every moved album: tick **Undo** and save.
+## Overrides
 
-### Rename an artist, or move all their albums
+Each override is stored by the plugin and applied to the library after every scan,
+including *Clear library and rescan everything* and online-library refreshes. Your files
+are never changed. Overrides come in three levels.
 
-Open an artist's menu (in Material: the artist's **⋮ / More** menu) and choose
-**Rename or merge artist…**:
+### Album: album artist
 
-- **Rename artist**: type the new name and confirm. Handy for Spotify and other online
-  artists whose tags you can't edit, or to keep your files' tags as they are. If another
-  artist already has that name, you're offered to merge into it instead.
-- **Move all albums to …**: pick a suggested artist or search for one, and confirm.
+Open an album's menu (in Material: **⋮ / More**) → **Library overrides…**:
 
-Both are stored as rules and re-applied after every scan, so albums the old name gets
-later (a new Spotify album, newly ripped files) follow too. Unlike moving a single album,
-a merge moves *every* credit of the artist: album artist, track artist on other artists'
-albums, composer and so on. The old artist disappears.
+- **Album artist → *Artist***: suggestions are artists whose names differ only by case,
+  accents, punctuation, "The" or "&"/"and".
+- **Album artist → … (search for an artist)**.
 
-To undo, open the menu of the artist it was renamed or merged into and choose
-**Undo rename** / **Undo merge**, or use the plugin's settings. Undoing a merge puts back
-what the artist had when you merged it. Albums it got later return after
-*Clear library and rescan everything*.
+The album and its tracks' artist and album artist entries now point to the new artist.
+Other credits stay as they are: guest track artists, composers, conductors and bands.
+**Remove override: album artist (back to …)** puts it back.
 
-### Ignore artist sort tags
+### Artist: rename or merge
 
-LMS sorts artists by their ALBUMARTISTSORT/ARTISTSORT tags when files have them, so
-"David Hillyard" tagged "Hillyard, David" is filed under H. Tick **Ignore artist sort
-tags** in the plugin's settings to sort every artist by their shown name instead. Leading
-words such as "The" are still skipped, as set in *Settings → Advanced → Ignored Articles*.
-The setting is re-applied after every scan. To go back to the tags, untick it and run
-*Clear library and rescan everything*.
+Open an artist's menu → **Library overrides…**:
+
+- **Rename (type the new name)**: for Spotify artists, or to keep your files' tags as they
+  are. If another artist already has that name, you're offered a merge instead.
+- **Merge into *Artist*** or **Merge into … (search for an artist)**: every credit of
+  this artist moves to the other one. That includes album artist, track artist on other
+  artists' albums and composer. The old artist disappears.
+
+Artist overrides also apply to albums the old name gets later, such as a new Spotify album
+or newly ripped files. To remove one, open the menu of the artist it now points to and choose
+**Remove override: …**. Removing a merge puts back what the artist had when you merged.
+Albums it got since come back after a full rescan.
+
+### Library-wide: ignore artist sort tags
+
+In the plugin's settings, **Ignore artist sort tags** sorts every artist by the name you see.
+"David Hillyard" then sorts under D, even if one of his tracks says "Hillyard, David".
+"The" etc. are still skipped, as set in *Settings → Advanced → Ignored Articles*. To go back
+to the tags, untick it and run *Clear library and rescan everything*.
+
+### Settings page
+
+*Settings → Manage Plugins → Library Overrides → Settings* lists every album and artist
+override, with **Remove** checkboxes. It also has the library-wide setting and a
+**Re-apply all overrides** option.
 
 ## Install
 
 Add this repository URL in *Settings → Manage Plugins → Additional Repositories*,
-then install **Merge Artists**:
+then install **Library Overrides**:
 
 ```
-https://raw.githubusercontent.com/longshadowdev/lyrion-merge-artists/main/repo.xml
+https://raw.githubusercontent.com/longshadowdev/lyrion-library-overrides/main/repo.xml
 ```
 
 Requires LMS 8.3 or later.
 
 ## How it works
 
-- Each move is stored in the plugin's prefs, keyed by something that stays the same
-  across rescans. For online albums that's the service's album id (e.g. `spotify:album:…`).
-  For tagged albums it's the MusicBrainz album id. Otherwise it's the album title plus
-  the folder it's in.
-- The target artist is stored by name (and MusicBrainz id), because LMS renumbers
-  everything on a full rescan.
-- A post-scan step in the scanner re-applies every override before library views are
-  rebuilt. The server also re-applies after scans that run inside it (auto-rescan,
+- Album overrides are keyed by something that stays the same across rescans. For online
+  albums that's the service's album id (e.g. `spotify:album:…`). For tagged albums it's
+  the MusicBrainz album id. Otherwise it's the album title plus the folder it's in.
+- Artists are stored by name, because LMS renumbers everything on a full rescan. A scan
+  recreates an overridden artist's old name whenever a file or online track still credits
+  it. The override then applies again, which is how later albums follow.
+- A post-scan step in the scanner applies every override before library views are
+  rebuilt. The server also applies them after scans that run inside it (auto-rescan,
   "Rescan Album").
-- Undo puts back exactly what was there before the move, from a snapshot taken at
-  move time.
+- Removing an override puts back what was there before, from a snapshot taken when it
+  was added.
 
 ## Limitations
 
 - Online albums are only affected once they're **in the library** (the service's
   "add to library" / Online Music Library integration). Spotty's own browse menus come
   straight from Spotify and can't be changed.
-- Moves are per release. To merge a whole artist, move each of their albums. With the
-  suggestions this is usually two taps per album.
-- If you move a local album to another folder or rename it, and it has no MusicBrainz
-  id, the override no longer matches. Move it again.
+- If you move or rename a local album's folder and it has no MusicBrainz id, its album
+  override no longer matches. Add it again.
 - LMS lists an online artist (one with a Spotify/Qobuz… id) even when it has no albums
-  in the library. When you move all of an artist's albums away, the plugin clears that id
-  so the empty artist disappears, and undo puts it back. Opening the artist from a
-  Spotify menu (e.g. a track's "Artist") still works.
-- Undo restores the tags as they were at move time. If you edited the album's tags
-  since then, run a rescan after undoing.
+  in the library. When every album of such an artist gets another album artist, the plugin
+  clears that id so the empty artist disappears. Removing the override puts it back.
+- Removing an override restores the tags as they were when it was added. If you edited
+  the album's tags since then, run a rescan afterwards.
+- After a change, Material can take a few seconds to show it. If a list looks stale,
+  reopen it.
 
 ## Development
 

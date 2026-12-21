@@ -1,4 +1,4 @@
-package Plugins::MergeArtists::Importer;
+package Plugins::LibraryOverrides::Importer;
 
 # Post-scan hook, run in the scanner process after every library scan
 # (including online-library-only scans for Spotty, Qobuz, Tidal, ...).
@@ -11,10 +11,10 @@ use Slim::Music::Import;
 use Slim::Utils::Log;
 use Slim::Utils::Progress;
 
-use Plugins::MergeArtists::Apply;
-use Plugins::MergeArtists::Overrides;
+use Plugins::LibraryOverrides::Apply;
+use Plugins::LibraryOverrides::Overrides;
 
-my $log = logger('plugin.mergeartists');
+my $log = logger('plugin.libraryoverrides');
 
 sub initPlugin {
 	my $class = shift;
@@ -34,20 +34,20 @@ sub initPlugin {
 sub startScan {
 	my $class = shift;
 
-	my $overrides = Plugins::MergeArtists::Overrides->all;
+	my $overrides = Plugins::LibraryOverrides::Overrides->albums;
 
 	my $count = scalar keys %$overrides;
 
-	if ($count || %{ Plugins::MergeArtists::Overrides->rules } || Plugins::MergeArtists::Overrides->ignoreSortTags) {
+	if ($count || %{ Plugins::LibraryOverrides::Overrides->artists } || Plugins::LibraryOverrides::Overrides->ignoreSortTags) {
 		my $progress = $count && Slim::Utils::Progress->new({
 			type  => 'importer',
-			name  => 'plugin_mergeartists',
+			name  => 'plugin_libraryoverrides',
 			total => $count,
 			bar   => 1,
 			every => 1,
 		});
 
-		my $changed = Plugins::MergeArtists::Apply->applyAll($overrides, $progress);
+		my $changed = Plugins::LibraryOverrides::Apply->applyAll($overrides, $progress);
 
 		$progress->final if $progress;
 		Slim::Schema->forceCommit;

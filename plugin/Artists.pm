@@ -1,14 +1,14 @@
-package Plugins::MergeArtists::Artists;
+package Plugins::LibraryOverrides::Artists;
 
-# Artist rules: rename an artist, or merge it into another one ("move all
+# Artist overrides: rename an artist, or merge it into another one ("move all
 # albums"). Used by the server (menu actions, re-apply) and the scanner
 # (post-scan importer), like Apply.pm.
 #
-# A rule is { fromName, toName, type => 'rename'|'merge', created, undo }.
+# An artist override is { fromName, toName, type => 'rename'|'merge', created, undo }.
 # After every scan, every contributor called exactly fromName is renamed to
 # toName, or merged into the contributor called toName if one exists. A scan
 # recreates the old name whenever it reads a file or online track still
-# credited to it (LMS finds contributors by exact name), and the rule merges
+# credited to it (LMS finds contributors by exact name), and the override merges
 # that newcomer again.
 #
 # Merging re-points every reference to the old contributor, in all roles
@@ -22,13 +22,13 @@ use Slim::Schema;
 use Slim::Utils::Log;
 use Slim::Utils::Text;
 
-use Plugins::MergeArtists::Apply;
+use Plugins::LibraryOverrides::Apply;
 
-my $log = logger('plugin.mergeartists');
+my $log = logger('plugin.libraryoverrides');
 
 sub dbh { Slim::Schema->dbh }
 
-sub ruleKey {
+sub key {
 	my ($class, $fromName) = @_;
 	return 'artist:' . $fromName;
 }
@@ -62,21 +62,21 @@ sub albumCount {
 	return $n || 0;
 }
 
-# The name a rule chain leads to: "A" -> "B" -> "C" gives "C".
+# The name a chain of artist overrides leads to: "A" -> "B" -> "C" gives "C".
 sub resolveName {
 	my ($class, $name, $rules) = @_;
 
 	my %seen;
 	while (defined $name && !$seen{$name}++) {
-		my $rule = $rules->{ $class->ruleKey($name) } or last;
+		my $rule = $rules->{ $class->key($name) } or last;
 		$name = $rule->{toName};
 	}
 
 	return $name;
 }
 
-# Apply one rule. Returns the number of contributors renamed or merged.
-sub applyRule {
+# Apply one artist override. Returns the number of contributors renamed or merged.
+sub applyOverride {
 	my ($class, $rule) = @_;
 
 	my @from = $class->idsNamed($rule->{fromName});
@@ -171,7 +171,7 @@ sub snapshot {
 	my %keys;
 	my $albumKey = sub {
 		my $id = shift;
-		$keys{$id} //= [ Plugins::MergeArtists::Apply->albumKey($id) ];
+		$keys{$id} //= [ Plugins::LibraryOverrides::Apply->albumKey($id) ];
 		return @{ $keys{$id} };
 	};
 
@@ -207,7 +207,7 @@ sub snapshot {
 	return $snap;
 }
 
-# Undo a rule (it must already be removed from prefs, or applyAll would redo it).
+# Undo an artist override (it must already be removed from prefs, or applyAll would redo it).
 # Returns 1 if the library changed.
 sub undo {
 	my ($class, $rule) = @_;
@@ -225,14 +225,14 @@ sub undo {
 
 	my ($fromId) = $class->idsNamed($rule->{fromName});
 	if (!$fromId) {
-		$fromId = Plugins::MergeArtists::Apply->contributorId($rule->{fromName}, undef, 1);
+		$fromId = Plugins::LibraryOverrides::Apply->contributorId($rule->{fromName}, undef, 1);
 		$class->renameContributor($fromId, $rule->{fromName}, $snap->{namesort});
 		$dbh->do('UPDATE contributors SET musicbrainz_id = ?, extid = ? WHERE id = ?', undef, $snap->{mbid}, $snap->{extid}, $fromId);
 	}
 
 	for my $row (@{ $snap->{albumRoles} || [] }) {
 		my ($key, $title, $role, $toHad) = @$row;
-		for my $album (Plugins::MergeArtists::Apply->findAlbums($key, $title)) {
+		for my $album (Plugins::LibraryOverrides::Apply->findAlbums($key, $title)) {
 			$dbh->do('INSERT OR IGNORE INTO contributor_album (role, contributor, album) VALUES (?, ?, ?)', undef, $role, $fromId, $album);
 			$dbh->do('DELETE FROM contributor_album WHERE role = ? AND contributor = ? AND album = ?', undef, $role, $toId, $album) unless $toHad;
 		}
@@ -254,7 +254,7 @@ sub undo {
 
 	for my $row (@{ $snap->{mainAlbums} || [] }) {
 		$dbh->do('UPDATE albums SET contributor = ? WHERE id = ?', undef, $fromId, $_)
-			for Plugins::MergeArtists::Apply->findAlbums(@$row);
+			for Plugins::LibraryOverrides::Apply->findAlbums(@$row);
 	}
 
 	$dbh->do('UPDATE contributors SET extid = ? WHERE id = ?', undef, $snap->{toExtid}, $toId) if exists $snap->{toExtid};

@@ -1,4 +1,4 @@
-package Plugins::MergeArtists::Settings;
+package Plugins::LibraryOverrides::Settings;
 
 use strict;
 
@@ -10,16 +10,16 @@ use POSIX ();
 use Slim::Utils::Log;
 use Slim::Utils::Strings qw(cstring);
 
-use Plugins::MergeArtists::Overrides;
+use Plugins::LibraryOverrides::Overrides;
 
-my $log = logger('plugin.mergeartists');
+my $log = logger('plugin.libraryoverrides');
 
 sub name {
-	return Slim::Web::HTTP::CSRF->protectName('PLUGIN_MERGEARTISTS');
+	return Slim::Web::HTTP::CSRF->protectName('PLUGIN_LIBRARYOVERRIDES');
 }
 
 sub page {
-	return Slim::Web::HTTP::CSRF->protectURI('plugins/MergeArtists/settings/basic.html');
+	return Slim::Web::HTTP::CSRF->protectURI('plugins/LibraryOverrides/settings/basic.html');
 }
 
 sub handler {
@@ -28,41 +28,41 @@ sub handler {
 	my @messages;
 
 	if ( $params->{saveSettings} ) {
-		for (my $i = 0; defined $params->{"key$i"}; $i++) {
-			next unless $params->{"remove$i"};
-			push @messages, Plugins::MergeArtists::Plugin->undo($params->{"key$i"}, $client);
+		for (my $i = 0; defined $params->{"albumKey$i"}; $i++) {
+			next unless $params->{"removeAlbum$i"};
+			push @messages, Plugins::LibraryOverrides::Plugin->removeAlbumOverride($params->{"albumKey$i"}, $client);
 		}
 
-		# Rule keys contain artist names, so the form carries a digest of them
-		my %ruleKeys = map { Digest::MD5::md5_hex($_) => $_ } keys %{ Plugins::MergeArtists::Overrides->rules };
-		for (my $i = 0; defined $params->{"rkey$i"}; $i++) {
-			next unless $params->{"rremove$i"};
-			my $key = $ruleKeys{ $params->{"rkey$i"} } or next;
-			push @messages, Plugins::MergeArtists::Plugin->undoRule($key, $client);
+		# Artist override keys contain artist names, so the form carries a digest of them
+		my %artistKeys = map { Digest::MD5::md5_hex($_) => $_ } keys %{ Plugins::LibraryOverrides::Overrides->artists };
+		for (my $i = 0; defined $params->{"artistKey$i"}; $i++) {
+			next unless $params->{"removeArtist$i"};
+			my $key = $artistKeys{ $params->{"artistKey$i"} } or next;
+			push @messages, Plugins::LibraryOverrides::Plugin->removeArtistOverride($key, $client);
 		}
 
 		my $ignoreSort = $params->{ignoreSortTags} ? 1 : 0;
-		if ( $ignoreSort != Plugins::MergeArtists::Overrides->ignoreSortTags ) {
-			Plugins::MergeArtists::Overrides->setIgnoreSortTags($ignoreSort);
+		if ( $ignoreSort != Plugins::LibraryOverrides::Overrides->ignoreSortTags ) {
+			Plugins::LibraryOverrides::Overrides->setIgnoreSortTags($ignoreSort);
 
 			if ($ignoreSort) {
-				my $changed = Plugins::MergeArtists::Plugin->resetSortNames;
-				push @messages, cstring($client, 'PLUGIN_MERGEARTISTS_SORT_UPDATED', $changed);
+				my $changed = Plugins::LibraryOverrides::Plugin->resetSortNames;
+				push @messages, cstring($client, 'PLUGIN_LIBRARYOVERRIDES_SORT_UPDATED', $changed);
 			}
 			else {
-				push @messages, cstring($client, 'PLUGIN_MERGEARTISTS_SORT_RESCAN');
+				push @messages, cstring($client, 'PLUGIN_LIBRARYOVERRIDES_SORT_RESCAN');
 			}
 		}
 
 		if ( $params->{reapply} ) {
-			my $changed = Plugins::MergeArtists::Plugin->reapplyAll;
-			push @messages, cstring($client, 'PLUGIN_MERGEARTISTS_REAPPLIED', $changed);
+			my $changed = Plugins::LibraryOverrides::Plugin->reapplyAll;
+			push @messages, cstring($client, 'PLUGIN_LIBRARYOVERRIDES_REAPPLIED', $changed);
 		}
 	}
 
-	my $overrides = Plugins::MergeArtists::Overrides->all;
+	my $overrides = Plugins::LibraryOverrides::Overrides->albums;
 
-	$params->{overrides} = [
+	$params->{albumOverrides} = [
 		map {
 			my $o = $overrides->{$_};
 			{
@@ -79,24 +79,22 @@ sub handler {
 		keys %$overrides
 	];
 
-	my $rules = Plugins::MergeArtists::Overrides->rules;
-	$params->{rules} = [
+	my $artists = Plugins::LibraryOverrides::Overrides->artists;
+	$params->{artistOverrides} = [
 		map {
-			my $r = $rules->{$_};
+			my $o = $artists->{$_};
 			{
-				key     => Digest::MD5::md5_hex($_),
-				from    => _show($r->{fromName}),
-				to      => _show($r->{toName}),
-				type    => cstring($client, $r->{type} eq 'rename' ? 'PLUGIN_MERGEARTISTS_TYPE_RENAME' : 'PLUGIN_MERGEARTISTS_TYPE_MERGE'),
-				created => $r->{created} ? POSIX::strftime('%Y-%m-%d', localtime $r->{created}) : '',
+				key      => Digest::MD5::md5_hex($_),
+				artist   => _show($o->{fromName}),
+				override => cstring($client, $o->{type} eq 'rename' ? 'PLUGIN_LIBRARYOVERRIDES_RENAMED_TO' : 'PLUGIN_LIBRARYOVERRIDES_MERGED_INTO', _show($o->{toName})),
+				created  => $o->{created} ? POSIX::strftime('%Y-%m-%d', localtime $o->{created}) : '',
 			};
 		}
-		sort { lc($rules->{$a}{toName} // '') cmp lc($rules->{$b}{toName} // '')
-			|| lc($rules->{$a}{fromName} // '') cmp lc($rules->{$b}{fromName} // '') }
-		keys %$rules
+		sort { lc($artists->{$a}{fromName} // '') cmp lc($artists->{$b}{fromName} // '') }
+		keys %$artists
 	];
 
-	$params->{ignoreSortTags} = Plugins::MergeArtists::Overrides->ignoreSortTags;
+	$params->{ignoreSortTags} = Plugins::LibraryOverrides::Overrides->ignoreSortTags;
 
 	$params->{warning} = join('<br>', map { my $m = $_ // ''; $m =~ s/&/&amp;/g; $m =~ s/</&lt;/g; $m } @messages) if @messages;
 
