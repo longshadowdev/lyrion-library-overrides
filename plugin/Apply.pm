@@ -1,4 +1,4 @@
-package Plugins::MergeArtists::Apply;
+package Plugins::LibraryOverrides::Apply;
 
 # Database operations for moving an album to another album artist.
 # Used by the server (menu actions, re-apply after in-process rescans) and the
@@ -21,12 +21,12 @@ use Slim::Schema;
 use Slim::Utils::Log;
 use Slim::Utils::Text;
 
-use Plugins::MergeArtists::Overrides;
+use Plugins::LibraryOverrides::Overrides;
 
 use constant ROLES    => (1, 5, 6);    # ARTIST, ALBUMARTIST, TRACKARTIST
 use constant ROLE_SQL => join(',', ROLES);
 
-my $log = logger('plugin.mergeartists');
+my $log = logger('plugin.libraryoverrides');
 
 sub dbh { Slim::Schema->dbh }
 
@@ -354,12 +354,12 @@ sub applyAll {
 
 	my $changed = 0;
 
-	# Artist renames and merges first, so album moves below land on the final name
-	require Plugins::MergeArtists::Artists;
-	my $artists = 'Plugins::MergeArtists::Artists';
-	my $rules   = Plugins::MergeArtists::Overrides->rules;
+	# Artist overrides (renames, merges) first, so album moves below land on the final name
+	require Plugins::LibraryOverrides::Artists;
+	my $artists = 'Plugins::LibraryOverrides::Artists';
+	my $rules   = Plugins::LibraryOverrides::Overrides->artists;
 	for my $rule (sort { ($a->{created} || 0) <=> ($b->{created} || 0) } values %$rules) {
-		$changed += $artists->applyRule($rule);
+		$changed += $artists->applyOverride($rule);
 	}
 
 	for my $key (sort keys %$overrides) {
@@ -384,7 +384,7 @@ sub applyAll {
 		$changed += $class->hideIfEmpty(@originalIds);
 	}
 
-	$changed += $class->resetSortNames if Plugins::MergeArtists::Overrides->ignoreSortTags;
+	$changed += $class->resetSortNames if Plugins::LibraryOverrides::Overrides->ignoreSortTags;
 
 	return $changed;
 }

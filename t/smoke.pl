@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# End-to-end checks for Merge Artists against a live dev server with t/music
+# End-to-end checks for Library Overrides against a live dev server with t/music
 # scanned. Run by t/smoke.sh (from scripts/smoke-test.sh). Core Perl only.
 #
 # Library (t/music): "The Beatles" - Abbey Road, "Beatles" - Revolver (track 3
@@ -59,10 +59,10 @@ sub wait_scan {
 	die "scan didn't finish\n";
 }
 
-# Item id of our "Move to another artist…" entry in an album's info menu.
+# Item id of our "Library overrides…" entry in an album's info menu.
 sub menu_id {
 	my $albumId = shift;
-	my ($item) = grep { $_->{name} =~ /^Move to another artist/ }
+	my ($item) = grep { $_->{name} =~ /^Library overrides/ }
 		@{ lms('albuminfo', 'items', 0, 100, "album_id:$albumId")->{loop_loop} || [] };
 	return $item && $item->{id};
 }
@@ -83,19 +83,19 @@ wait_scan();
 print "== starting point\n";
 ok(has_artist('Beatles') && has_artist('The Beatles'), 'library has both "Beatles" and "The Beatles"');
 
-print "== move via suggestion\n";
+print "== album override: album artist via suggestion\n";
 my $revolver = album('Revolver') or die "Revolver not in library\n";
 my $mid = menu_id($revolver->{id});
 ok($mid, 'album menu has "Move to another artist…"');
 
-my $suggestion = find_item(qr/^Move to The Beatles$/, menu($revolver->{id}, $mid));
+my $suggestion = find_item(qr/^Album artist \x{2192} The Beatles$/, menu($revolver->{id}, $mid));
 ok($suggestion, '"The Beatles" suggested for "Beatles"');
 ok(!find_item(qr/Daft Punk/, menu($revolver->{id}, $mid)), 'unrelated artists not suggested');
 
 my ($confirm) = menu($revolver->{id}, $suggestion->{id});
-ok($confirm && $confirm->{name} eq 'Move "Revolver" to The Beatles', 'confirm step names album and artist');
+ok($confirm && $confirm->{name} eq 'Set album artist of "Revolver" to The Beatles', 'confirm step names album and artist');
 my ($done) = menu($revolver->{id}, $confirm->{id});
-ok($done && $done->{name} =~ /^Moved "Revolver" to The Beatles/, 'move reports success');
+ok($done && $done->{name} =~ /^Override added: "Revolver" now has album artist The Beatles/, 'move reports success');
 
 ok(!has_artist('Beatles'), '"Beatles" gone from artists');
 ok((album('Revolver') || {})->{artist} eq 'The Beatles', 'Revolver now under The Beatles');
@@ -112,13 +112,13 @@ ok((album('Revolver') || {})->{artist} eq 'The Beatles', 'Revolver still under T
 my $scannerLog = do { local (@ARGV, $/) = ("$state/logs/scanner.log"); <> } // '';
 ok($scannerLog =~ /Importer::startScan.*Re-applied 1 override\(s\), 1 album\(s\) changed/, 'scanner-side importer re-applied the override');
 
-print "== undo\n";
+print "== album override: remove\n";
 $revolver = album('Revolver');
 $mid = menu_id($revolver->{id});
-my $undo = find_item(qr/^Undo move \(back to Beatles\)$/, menu($revolver->{id}, $mid));
+my $undo = find_item(qr/^Remove override: album artist \(back to Beatles\)$/, menu($revolver->{id}, $mid));
 ok($undo, 'album menu offers undo');
 ($done) = menu($revolver->{id}, $undo->{id});
-ok($done && $done->{name} =~ /is back under Beatles/, 'undo reports success');
+ok($done && $done->{name} =~ /^Override removed: "Revolver" has album artist Beatles again/, 'undo reports success');
 ok(has_artist('Beatles'), '"Beatles" back after undo');
 ok((album('Revolver') || {})->{artist} eq 'Beatles', 'Revolver back under Beatles');
 
@@ -137,7 +137,7 @@ my $discovery = album('Discovery') or die "online album not in library\n";
 ok($discovery->{artist} eq 'DAFT PUNK', 'online album starts under "DAFT PUNK"');
 
 $mid = menu_id($discovery->{id});
-$suggestion = find_item(qr/^Move to Daft Punk$/, menu($discovery->{id}, $mid));
+$suggestion = find_item(qr/^Album artist \x{2192} Daft Punk$/, menu($discovery->{id}, $mid));
 ok($suggestion, '"Daft Punk" suggested (case-insensitive match)');
 ($confirm) = menu($discovery->{id}, $suggestion->{id});
 menu($discovery->{id}, $confirm->{id});
@@ -160,7 +160,7 @@ my @albumArtists = sort map { $_->{artist} } @{ lms('artists', 0, 100, "album_id
 ok("@albumArtists" eq 'Daft Punk', 'after a Spotty refresh the album has only the new artist (got: ' . join(', ', @albumArtists) . ')');
 ok(!has_artist('DAFT PUNK'), '"DAFT PUNK" still gone after a Spotty refresh');
 
-print "== artist menu: move all albums (merge)\n";
+print "== artist override: merge\n";
 sub artist_id {
 	my $n = shift;
 	my ($a) = grep { $_->{artist} eq $n } @{ lms('artists', 0, 100, 'include_online_only_artists:1')->{artists_loop} || [] };
@@ -170,11 +170,11 @@ sub amenu {
 	my ($artistId, $itemId, @extra) = @_;
 	return @{ lms('artistinfo', 'items', 0, 100, "artist_id:$artistId", ($itemId ? "item_id:$itemId" : ()), @extra)->{loop_loop} || [] };
 }
-# Open "Rename or merge artist…" for an artist and return (artist id, items)
+# Open "Library overrides…" for an artist and return (artist id, items)
 sub artist_menu {
 	my $name = shift;
 	my $id = artist_id($name) or return;
-	my $top = find_item(qr/^Rename or merge artist/, amenu($id)) or return;
+	my $top = find_item(qr/^Library overrides/, amenu($id)) or return;
 	return ($id, amenu($id, $top->{id}));
 }
 sub albums_of {
@@ -191,13 +191,13 @@ sub track_artist {
 ok(albums_of('Ramones') eq 'Road to Ruin, Rocket to Russia', '"Ramones" has two albums (got: ' . albums_of('Ramones') . ')');
 ok(track_artist('Guest Song') eq 'Ramones', '"Ramones" is a guest on another album');
 my ($rid, @items) = artist_menu('Ramones');
-ok($rid, 'artist menu has "Rename or merge artist…"');
-my $merge = find_item(qr/^Move all albums to The Ramones$/, @items);
+ok($rid, 'artist menu has "Library overrides…"');
+my $merge = find_item(qr/^Merge into The Ramones$/, @items);
 ok($merge, '"The Ramones" suggested for "Ramones"');
 my ($mconfirm) = amenu($rid, $merge->{id});
-ok($mconfirm && $mconfirm->{name} eq 'Move all albums of Ramones to The Ramones (2 albums)', 'merge confirm names both artists and the album count');
+ok($mconfirm && $mconfirm->{name} eq 'Merge Ramones into The Ramones (2 albums, plus every other credit)', 'merge confirm names both artists and the album count');
 my ($mdone) = amenu($rid, $mconfirm->{id});
-ok($mdone && $mdone->{name} =~ /^Moved all albums of Ramones to The Ramones/, 'merge reports success');
+ok($mdone && $mdone->{name} =~ /^Override added: Ramones is merged into The Ramones/, 'merge reports success');
 ok(!has_artist('Ramones'), '"Ramones" gone from artists');
 ok(albums_of('The Ramones') eq 'Leave Home, Road to Ruin, Rocket to Russia', 'all albums under "The Ramones"');
 ok(track_artist('Guest Song') eq 'The Ramones', 'guest credit on another album merged too');
@@ -209,20 +209,20 @@ ok(albums_of('The Ramones') eq 'Leave Home, Road to Ruin, Rocket to Russia', 'al
 ok(track_artist('Guest Song') eq 'The Ramones', 'guest credit still merged after rescan');
 
 my ($trid, @titems) = artist_menu('The Ramones');
-my $munfo = find_item(qr/^Undo merge \(Ramones back as a separate artist\)$/, @titems);
-ok($munfo, 'target artist menu offers undo');
+my $munfo = find_item(qr/^Remove override: Ramones merged into this artist$/, @titems);
+ok($munfo, 'target artist menu offers to remove the override');
 ($mdone) = amenu($trid, $munfo->{id});
-ok($mdone && $mdone->{name} =~ /Ramones is a separate artist again/, 'undo merge reports success');
+ok($mdone && $mdone->{name} =~ /^Override removed: Ramones is a separate artist again/, 'undo merge reports success');
 ok(albums_of('Ramones') eq 'Road to Ruin, Rocket to Russia', '"Ramones" has its two albums back');
 ok(albums_of('The Ramones') eq 'Leave Home', '"The Ramones" keeps only its own album');
 ok(track_artist('Guest Song') eq 'Ramones', 'guest credit back');
 
-print "== artist menu: rename\n";
+print "== artist override: rename\n";
 my $bjork = "Bj\x{f6}rk";
 my $full  = "Bj\x{f6}rk Gu\x{f0}mundsd\x{f3}ttir";
 my ($bid, @bitems) = artist_menu($bjork);
-my $rename = find_item(qr/^Rename artist/, @bitems);
-ok($rename, 'artist menu has "Rename artist"');
+my $rename = find_item(qr/^Rename \(type/, @bitems);
+ok($rename, 'artist menu has "Rename"');
 my ($rconfirm) = amenu($bid, $rename->{id}, "search:$full");
 ok($rconfirm && $rconfirm->{name} eq "Rename \"$bjork\" to \"$full\"", 'rename confirm shows old and new name (non-ASCII)');
 my ($rdone) = amenu($bid, $rconfirm->{id}, "search:$full");
@@ -232,7 +232,7 @@ ok(albums_of($full) eq 'Debut', 'album follows the rename');
 lms('wipecache');
 wait_scan();
 ok(!has_artist($bjork) && has_artist($full), 'rename survives clear library & rescan');
-my $settings = $http->get("http://localhost:$port/plugins/MergeArtists/settings/basic.html");
+my $settings = $http->get("http://localhost:$port/plugins/LibraryOverrides/settings/basic.html");
 ok($settings->{content} =~ /Ramones/ ? 0 : 1, 'undone merge no longer listed in settings');
 {
 	my $c = $settings->{content};
@@ -240,16 +240,16 @@ ok($settings->{content} =~ /Ramones/ ? 0 : 1, 'undone merge no longer listed in 
 	ok(index($c, $full) >= 0 && $c =~ /Renamed/, 'settings list the rename with the right characters');
 }
 my ($fid, @fitems) = artist_menu($full);
-my $runfo = find_item(qr/^Undo rename/, @fitems);
-ok($runfo && $runfo->{name} eq "Undo rename (back to $bjork)", 'renamed artist offers undo');
+my $runfo = find_item(qr/^Remove override: renamed/, @fitems);
+ok($runfo && $runfo->{name} eq "Remove override: renamed from $bjork", 'renamed artist offers to remove the override');
 ($rdone) = amenu($fid, $runfo->{id});
 ok(has_artist($bjork) && !has_artist($full), 'undo rename restores the old name');
 
 print "== rename to an existing name merges\n";
 ($rid, @items) = artist_menu('Ramones');
-$rename = find_item(qr/^Rename artist/, @items);
+$rename = find_item(qr/^Rename \(type/, @items);
 ($rconfirm) = amenu($rid, $rename->{id}, 'search:The Ramones');
-ok($rconfirm && $rconfirm->{name} eq 'Move all albums of Ramones to The Ramones (2 albums)', 'renaming to an existing artist offers a merge');
+ok($rconfirm && $rconfirm->{name} eq 'Merge Ramones into The Ramones (2 albums, plus every other credit)', 'renaming to an existing artist offers a merge');
 
 print "== online artist rename (extid)\n";
 my $insert2 = sub {
@@ -261,7 +261,7 @@ $insert2->();
 lms('rescan', 'onlinelibrary');
 wait_scan();
 my ($cid, @citems) = artist_menu('THE CLASH');
-$rename = find_item(qr/^Rename artist/, @citems);
+$rename = find_item(qr/^Rename \(type/, @citems);
 ($rconfirm) = amenu($cid, $rename->{id}, 'search:The Clash');
 ok($rconfirm && $rconfirm->{name} eq 'Rename "THE CLASH" to "The Clash"', 'case-only rename of an online artist');
 amenu($cid, $rconfirm->{id}, 'search:The Clash');
@@ -288,27 +288,27 @@ sub jive_find { my ($re, @items) = @_; my ($i) = grep { ($_->{text} // '') =~ $r
 {
 	my $id = artist_id('Daft Punk');
 	my @top = @{ lms('artistinfo', 'items', 0, 100, "artist_id:$id", 'menu:1', 'html:1')->{item_loop} || [] };
-	my @sub = jive_go(jive_find(qr/^Rename or merge artist/, @top));
-	my ($confirm) = jive_go(jive_find(qr/^Rename artist/, @sub), 'Daft Punk!');
+	my @sub = jive_go(jive_find(qr/^Library overrides/, @top));
+	my ($confirm) = jive_go(jive_find(qr/^Rename \(type/, @sub), 'Daft Punk!');
 	ok($confirm && $confirm->{text} eq 'Rename "Daft Punk" to "Daft Punk!"', 'app: rename confirm shown');
 	my ($result) = jive_go($confirm);
 	ok($result && ($result->{text} // '') =~ /is now called "Daft Punk!"/, 'app: result message shown as a list item');
 	ok(has_artist('Daft Punk!'), 'app: artist renamed');
 	@top = @{ lms('artistinfo', 'items', 0, 100, "artist_id:$id", 'menu:1', 'html:1')->{item_loop} || [] };
-	@sub = jive_go(jive_find(qr/^Rename or merge artist/, @top));
-	($result) = jive_go(jive_find(qr/^Undo rename/, @sub));
+	@sub = jive_go(jive_find(qr/^Library overrides/, @top));
+	($result) = jive_go(jive_find(qr/^Remove override: renamed/, @sub));
 	ok($result && ($result->{text} // '') =~ /called "Daft Punk" again/, 'app: undo message shown');
 	ok(has_artist('Daft Punk'), 'app: rename undone');
 }
 
-print "== ignore artist sort tags\n";
+print "== library-wide override: ignore artist sort tags\n";
 # textkey is the first letter of the artist's sort name (the A-Z jump bar)
 sub textkey {
 	my $n = shift;
 	my ($a) = grep { $_->{artist} eq $n } @{ lms('artists', 0, 100, 'tags:s')->{artists_loop} || [] };
 	return $a ? $a->{textkey} // '' : '';
 }
-my $settingsUrl = "http://localhost:$port/plugins/MergeArtists/settings/basic.html";
+my $settingsUrl = "http://localhost:$port/plugins/LibraryOverrides/settings/basic.html";
 ok(textkey('David Hillyard') eq 'H', 'ALBUMARTISTSORT "Hillyard, David" used by default');
 my $lastscan = lms('serverstatus', 0, 0)->{lastscan};
 my $saved = $http->post_form($settingsUrl, { saveSettings => 1, ignoreSortTags => 1 });
@@ -327,7 +327,10 @@ wait_scan();
 ok(textkey('David Hillyard') eq 'H', 'sort tag back after unticking and a full rescan');
 
 print "== settings page\n";
-my $page = $http->get("http://localhost:$port/plugins/MergeArtists/settings/basic.html");
-ok($page->{success} && $page->{content} =~ /Discovery/ && $page->{content} =~ /spotify/, 'settings page lists the override');
+my $page = $http->get("http://localhost:$port/plugins/LibraryOverrides/settings/basic.html");
+ok($page->{success} && $page->{content} =~ /Discovery/ && $page->{content} =~ /spotify/, 'settings page lists the album override');
+ok($page->{content} =~ /Why overrides/ && $page->{content} =~ /MusicBrainz artist IDs/, 'settings page explains why overrides are needed');
+ok($page->{content} =~ /Album overrides/ && $page->{content} =~ /Artist overrides/ && $page->{content} =~ /Library-wide overrides/, 'settings page has the three override levels');
+ok($page->{content} =~ /Renamed to The Clash/, 'settings page lists the artist override');
 
 exit($fails ? 1 : 0);

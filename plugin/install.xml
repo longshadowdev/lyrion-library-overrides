@@ -1,15 +1,15 @@
 <?xml version="1.0"?>
 <extension>
-  <id>39f5707d-3f07-4ca0-ab46-326671afc438</id>
-  <name>PLUGIN_MERGEARTISTS</name>
-  <module>Plugins::MergeArtists::Plugin</module>
+  <id>22178f33-dca2-4412-8e29-aecdaa8bcdef</id>
+  <name>PLUGIN_LIBRARYOVERRIDES</name>
+  <module>Plugins::LibraryOverrides::Plugin</module>
   <!-- Loaded in the scanner process too. Remove if you don't need a post-scan hook. -->
-  <importmodule>Plugins::MergeArtists::Importer</importmodule>
+  <importmodule>Plugins::LibraryOverrides::Importer</importmodule>
   <version>0.3.1</version>
-  <description>PLUGIN_MERGEARTISTS_DESC</description>
+  <description>PLUGIN_LIBRARYOVERRIDES_DESC</description>
   <creator>longshadowdev</creator>
-  <homepageURL>https://github.com/longshadowdev/lyrion-merge-artists</homepageURL>
-  <optionsURL>plugins/MergeArtists/settings/basic.html</optionsURL>
+  <homepageURL>https://github.com/longshadowdev/lyrion-library-overrides</homepageURL>
+  <optionsURL>plugins/LibraryOverrides/settings/basic.html</optionsURL>
   <defaultState>enabled</defaultState>
   <targetApplication>
     <id>Lyrion Music Server</id>

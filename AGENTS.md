@@ -1,19 +1,21 @@
 # AGENTS.md
 
-## This plugin: Merge Artists
+## This plugin: Library Overrides
 
-Moves an album to a different album artist, stored as an override that's re-applied after
-every scan. See README.md for the user view.
+Overrides how albums and artists appear in the LMS library, without touching tags. There are
+three levels: album (album artist), artist (rename / merge) and library-wide (ignore artist sort
+tags). Overrides are stored in prefs and re-applied after every scan. See README.md for the
+user view, including why overrides are needed.
 
 | File | Role |
 | --- | --- |
-| `plugin/Plugin.pm` | Server: album info menu (suggestions, search, confirm, undo), `move`/`undo`, re-apply on `rescan done` |
-| `plugin/Apply.pm` | Shared: stable album keys, SQL for move/snapshot/restore, `applyAll`, `hideIfEmpty`, `resetSortNames` ("ignore artist sort tags" pref) |
-| `plugin/Artists.pm` | Shared: artist rules (rename / merge), `applyRule`, `merge` (re-points every reference, then deletes), snapshot/undo |
-| `plugin/Overrides.pm` | Shared: prefs storage (`plugin.mergeartists` → `overrides`), keyed by album key. Only the server writes, and flushes at once |
+| `plugin/Plugin.pm` | Server: "Library overrides…" in album and artist info menus (suggestions, search, confirm, remove), add/remove overrides, re-apply on `rescan done` |
+| `plugin/Apply.pm` | Shared: album overrides (stable album keys, SQL for move/snapshot/restore), `applyAll` (all levels), `hideIfEmpty`, `resetSortNames` |
+| `plugin/Artists.pm` | Shared: artist overrides (rename / merge), `applyOverride`, `merge` (re-points every reference, then deletes), snapshot/undo |
+| `plugin/Overrides.pm` | Shared: prefs storage (`plugin.libraryoverrides`: `albumOverrides` keyed by album key, `artistOverrides` keyed by `artist:<name>`, `ignoreSortTags`). Only the server writes, and flushes at once |
 | `plugin/Importer.pm` | Scanner: post-scan importer (weight 95) that calls `applyAll` |
-| `plugin/Settings.pm` | Settings page listing overrides, with undo and re-apply |
-| `t/smoke.pl` | End-to-end test: suggestion, move, wipe+rescan, undo, online `extid` album, artist rename/merge, sort tags, settings page |
+| `plugin/Settings.pm` | Settings page: why, album and artist override tables with Remove, library-wide setting, re-apply |
+| `t/smoke.pl` | End-to-end test of every override level, wipe+rescan, online `extid` albums, Material-style (`menu:1`) requests, settings page |
 | `t/music/` | Fixture library (~200-byte FLACs) |
 | `t/insert-online-album.pl` | Inserts or resets an album the way online importers store it (`extid`, `spotify://` URLs) |
 
@@ -22,8 +24,8 @@ Invariants:
   both the scanner importer and the server's `rescan done` hook call it.
 - It only touches roles ARTIST/ALBUMARTIST/TRACKARTIST (1/5/6), and only rows of the
   album's current album artist(s).
-- Artist rules run before album overrides in `applyAll`; an album override's `toArtist`
-  is resolved through the rules (`Artists::resolveName`).
+- Artist overrides run before album overrides in `applyAll`; an album override's `toArtist`
+  is resolved through the artist overrides (`Artists::resolveName`).
 - Names in prefs and in SQL are UTF-8 **bytes** (LMS's DBI handle has no `sqlite_unicode`).
   `Overrides` turns names YAML loaded as characters back into bytes. Decode only for
   display (`_show`), and encode user input (`_input`).
@@ -173,7 +175,7 @@ Spaces instead of tabs break loading silently, and `scripts/check.sh` catches th
   follow `item_loop[].actions.go` with `menu:1` on one keep-alive connection: LMS caches
   info menus per connection (see `jive_go` in `t/smoke.pl`).
 - Material pushes `serverstatus` (and so notices a new `lastscan`) on any `rescan ...`
-  notification, otherwise once a minute. `_libraryChanged` sends `rescan mergeartists`.
+  notification, otherwise once a minute. `_libraryChanged` sends `rescan libraryoverrides`.
 - Info-menu item ids (`item_id:` in `albuminfo items`) are positions. They change when the
   menu's contents change, so look items up by name in tests.
 - In Perl test helpers like `ok($cond, $desc)`, a failed `=~` in list context returns `()`

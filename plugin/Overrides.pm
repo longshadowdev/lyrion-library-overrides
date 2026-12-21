@@ -1,4 +1,4 @@
-package Plugins::MergeArtists::Overrides;
+package Plugins::LibraryOverrides::Overrides;
 
 # Stored overrides: prefs key "overrides", a hash keyed by album key
 # (see Apply::albumKey):
@@ -20,10 +20,10 @@ use Storable ();
 
 use Slim::Utils::Prefs;
 
-my $prefs = preferences('plugin.mergeartists');
+my $prefs = preferences('plugin.libraryoverrides');
 
-# artistRules: hash keyed by Artists::ruleKey (see Artists.pm for the fields)
-$prefs->init({ overrides => {}, artistRules => {}, ignoreSortTags => 0 });
+# artistOverrides: hash keyed by Artists::key (see Artists.pm for the fields)
+$prefs->init({ albumOverrides => {}, artistOverrides => {}, ignoreSortTags => 0 });
 
 # Sort artists by their shown name instead of ALBUMARTISTSORT/ARTISTSORT tags.
 sub ignoreSortTags {
@@ -36,35 +36,35 @@ sub setIgnoreSortTags {
 	_flush();
 }
 
-sub all {
-	return _bytes($prefs->get('overrides') || {});
+sub albums {
+	return _bytes($prefs->get('albumOverrides') || {});
 }
 
-sub rules {
-	return _bytes($prefs->get('artistRules') || {});
+sub artists {
+	return _bytes($prefs->get('artistOverrides') || {});
 }
 
-sub getRule {
+sub getArtist {
 	my ($class, $key) = @_;
 	return unless defined $key;
-	return rules()->{$key};
+	return artists()->{$key};
 }
 
-sub setRule {
+sub setArtist {
 	my ($class, $key, $rule) = @_;
 
-	my $all = rules();
+	my $all = artists();
 	$all->{$key} = $rule;
-	$prefs->set(artistRules => $all);
+	$prefs->set(artistOverrides => $all);
 	_flush();
 }
 
-sub removeRule {
+sub removeArtist {
 	my ($class, $key) = @_;
 
-	my $all = rules();
+	my $all = artists();
 	my $removed = delete $all->{$key};
-	$prefs->set(artistRules => $all);
+	$prefs->set(artistOverrides => $all);
 	_flush();
 
 	return $removed;
@@ -93,27 +93,27 @@ sub _downgrade {
 	}
 }
 
-sub get {
+sub getAlbum {
 	my ($class, $key) = @_;
 	return unless defined $key;
-	return all()->{$key};
+	return albums()->{$key};
 }
 
-sub set {
+sub setAlbum {
 	my ($class, $key, $override) = @_;
 
-	my $all = Storable::dclone(all());
+	my $all = Storable::dclone(albums());
 	$all->{$key} = $override;
-	$prefs->set(overrides => $all);
+	$prefs->set(albumOverrides => $all);
 	_flush();
 }
 
-sub remove {
+sub removeAlbum {
 	my ($class, $key) = @_;
 
-	my $all = Storable::dclone(all());
+	my $all = Storable::dclone(albums());
 	my $removed = delete $all->{$key};
-	$prefs->set(overrides => $all);
+	$prefs->set(albumOverrides => $all);
 	_flush();
 
 	return $removed;

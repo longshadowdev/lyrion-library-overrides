@@ -1,162 +1,174 @@
-# String tokens for MergeArtists.
+# String tokens for LibraryOverrides.
 # Format: TOKEN on its own line, then one line per language: <TAB>LANG<TAB>text
 # Indentation MUST be tabs. Every token should have at least an EN entry.
 
-PLUGIN_MERGEARTISTS
-	EN	Merge Artists
+PLUGIN_LIBRARYOVERRIDES
+	EN	Library Overrides
 
-PLUGIN_MERGEARTISTS_DESC
-	EN	Move a release to a different album artist, rename an artist, or merge two spellings of the same artist. Works for local files and online libraries (Spotty etc.), and survives rescans.
+PLUGIN_LIBRARYOVERRIDES_DESC
+	EN	Override album artists, artist names and sort order in your Lyrion library, including Spotify and other online sources, without touching your tags.
 
-PLUGIN_MERGEARTISTS_MENU
-	EN	Move to another artist…
+PLUGIN_LIBRARYOVERRIDES_MENU
+	EN	Library overrides…
 
-PLUGIN_MERGEARTISTS_MOVE_TO
-	EN	Move to %s
-
-PLUGIN_MERGEARTISTS_SEARCH
-	EN	Search for an artist
-
-PLUGIN_MERGEARTISTS_ARTIST_ALBUMS
-	EN	%s (%s albums)
-
-PLUGIN_MERGEARTISTS_NO_RESULTS
-	EN	No artists found
-
-PLUGIN_MERGEARTISTS_CONFIRM
-	EN	Move "%s" to %s
-
-PLUGIN_MERGEARTISTS_DONE
-	EN	Moved "%s" to %s. To undo, use this album's menu or the plugin settings.
-
-PLUGIN_MERGEARTISTS_ALREADY
-	EN	"%s" is already under %s.
-
-PLUGIN_MERGEARTISTS_UNDO
-	EN	Undo move (back to %s)
-
-PLUGIN_MERGEARTISTS_UNDONE
-	EN	"%s" is back under %s.
-
-PLUGIN_MERGEARTISTS_NO_OVERRIDE
-	EN	This album hasn't been moved.
-
-PLUGIN_MERGEARTISTS_FAILED
+PLUGIN_LIBRARYOVERRIDES_FAILED
 	EN	Something went wrong: %s
 
-PLUGIN_MERGEARTISTS_OVERRIDES
-	EN	Moved albums
+PLUGIN_LIBRARYOVERRIDES_NO_RESULTS
+	EN	No artists found
 
-PLUGIN_MERGEARTISTS_OVERRIDES_DESC
-	EN	Albums moved to a different artist with "Move to another artist…" in the album's menu. Moves are re-applied after every library scan. Tick Undo and save to put an album back under its original artist.
+PLUGIN_LIBRARYOVERRIDES_ARTIST_ALBUMS
+	EN	%s (%s albums)
 
-PLUGIN_MERGEARTISTS_ALBUM
-	EN	Album
+PLUGIN_LIBRARYOVERRIDES_NO_OVERRIDE
+	EN	There's no override to remove.
 
-PLUGIN_MERGEARTISTS_FROM
-	EN	Original artist
+PLUGIN_LIBRARYOVERRIDES_ALBUM_ARTIST_TO
+	EN	Album artist → %s
 
-PLUGIN_MERGEARTISTS_TO
-	EN	Moved to
+PLUGIN_LIBRARYOVERRIDES_ALBUM_ARTIST_SEARCH
+	EN	Album artist → … (search for an artist)
 
-PLUGIN_MERGEARTISTS_SOURCE
-	EN	Source
+PLUGIN_LIBRARYOVERRIDES_CONFIRM_ALBUM_ARTIST
+	EN	Set album artist of "%s" to %s
 
-PLUGIN_MERGEARTISTS_CREATED
-	EN	Moved on
+PLUGIN_LIBRARYOVERRIDES_ADDED_ALBUM_ARTIST
+	EN	Override added: "%s" now has album artist %s.
 
-PLUGIN_MERGEARTISTS_UNDO_COLUMN
-	EN	Undo
+PLUGIN_LIBRARYOVERRIDES_ALREADY
+	EN	"%s" already has album artist %s.
 
-PLUGIN_MERGEARTISTS_NONE
-	EN	No albums have been moved yet. Open an album's menu ("More" in Material) and choose "Move to another artist…".
+PLUGIN_LIBRARYOVERRIDES_REMOVE_ALBUM_ARTIST
+	EN	Remove override: album artist (back to %s)
 
-PLUGIN_MERGEARTISTS_REAPPLY
-	EN	Re-apply
+PLUGIN_LIBRARYOVERRIDES_REMOVED_ALBUM_ARTIST
+	EN	Override removed: "%s" has album artist %s again.
 
-PLUGIN_MERGEARTISTS_REAPPLY_DESC
-	EN	Moves are re-applied automatically after every scan. Use this if an album shows up under its old artist anyway.
+PLUGIN_LIBRARYOVERRIDES_RENAME
+	EN	Rename (type the new name)
 
-PLUGIN_MERGEARTISTS_REAPPLY_LABEL
-	EN	Re-apply all moves when saving
-
-PLUGIN_MERGEARTISTS_REAPPLIED
-	EN	Re-applied moves: %s album(s) updated.
-
-PLUGIN_MERGEARTISTS_IGNORE_SORT
-	EN	Artist sort order
-
-PLUGIN_MERGEARTISTS_IGNORE_SORT_DESC
-	EN	Sort artists by the name you see, ignoring ALBUMARTISTSORT/ARTISTSORT tags (so "David Hillyard" sorts under D, not under H for "Hillyard, David"). Leading words such as "The" are still skipped as set in Settings → Advanced → Ignored Articles. To go back to the sort tags, untick this and then clear the library and rescan everything.
-
-PLUGIN_MERGEARTISTS_IGNORE_SORT_LABEL
-	EN	Ignore artist sort tags
-
-PLUGIN_MERGEARTISTS_SORT_UPDATED
-	EN	Artist sort tags are now ignored: updated the sort name of %s artist(s).
-
-PLUGIN_MERGEARTISTS_SORT_RESCAN
-	EN	Artist sort tags are used again after the next "Clear library and rescan everything".
-
-PLUGIN_MERGEARTISTS_ARTIST_MENU
-	EN	Rename or merge artist…
-
-PLUGIN_MERGEARTISTS_RENAME
-	EN	Rename artist (type the new name)
-
-PLUGIN_MERGEARTISTS_MERGE_TO
-	EN	Move all albums to %s
-
-PLUGIN_MERGEARTISTS_MERGE_SEARCH
-	EN	Move all albums to… (search for an artist)
-
-PLUGIN_MERGEARTISTS_CONFIRM_RENAME
+PLUGIN_LIBRARYOVERRIDES_CONFIRM_RENAME
 	EN	Rename "%s" to "%s"
 
-PLUGIN_MERGEARTISTS_CONFIRM_MERGE
-	EN	Move all albums of %s to %s (%s albums)
+PLUGIN_LIBRARYOVERRIDES_ADDED_RENAME
+	EN	Override added: "%s" is now called "%s".
 
-PLUGIN_MERGEARTISTS_RENAMED
-	EN	"%s" is now called "%s". To undo, use this artist's menu or the plugin settings.
-
-PLUGIN_MERGEARTISTS_MERGED
-	EN	Moved all albums of %s to %s (%s albums). To undo, use the artist's menu or the plugin settings.
-
-PLUGIN_MERGEARTISTS_SAME_NAME
+PLUGIN_LIBRARYOVERRIDES_SAME_NAME
 	EN	Type the new name. It must be different from the current one.
 
-PLUGIN_MERGEARTISTS_RULE_UNDO_RENAME
-	EN	Undo rename (back to %s)
+PLUGIN_LIBRARYOVERRIDES_MERGE_TO
+	EN	Merge into %s
 
-PLUGIN_MERGEARTISTS_RULE_UNDO_MERGE
-	EN	Undo merge (%s back as a separate artist)
+PLUGIN_LIBRARYOVERRIDES_MERGE_SEARCH
+	EN	Merge into … (search for an artist)
 
-PLUGIN_MERGEARTISTS_RULE_UNDONE_RENAME
-	EN	"%2$s" is called "%1$s" again.
+PLUGIN_LIBRARYOVERRIDES_CONFIRM_MERGE
+	EN	Merge %s into %s (%s albums, plus every other credit)
 
-PLUGIN_MERGEARTISTS_RULE_UNDONE_MERGE
-	EN	%s is a separate artist again. Albums it got after the merge return after a full rescan.
+PLUGIN_LIBRARYOVERRIDES_ADDED_MERGE
+	EN	Override added: %s is merged into %s (%s albums).
 
-PLUGIN_MERGEARTISTS_RULES
-	EN	Renamed and merged artists
+PLUGIN_LIBRARYOVERRIDES_REMOVE_RENAME
+	EN	Remove override: renamed from %s
 
-PLUGIN_MERGEARTISTS_RULES_DESC
-	EN	Artists you renamed, or whose albums you moved to another artist, from an artist's menu ("More" in Material). These are re-applied after every scan, including to albums added later. Tick Undo and save to reverse one.
+PLUGIN_LIBRARYOVERRIDES_REMOVE_MERGE
+	EN	Remove override: %s merged into this artist
 
-PLUGIN_MERGEARTISTS_RULE_FROM
+PLUGIN_LIBRARYOVERRIDES_REMOVED_RENAME
+	EN	Override removed: "%2$s" is called "%1$s" again.
+
+PLUGIN_LIBRARYOVERRIDES_REMOVED_MERGE
+	EN	Override removed: %s is a separate artist again. Albums it got after the merge come back after a full rescan.
+
+PLUGIN_LIBRARYOVERRIDES_WHY
+	EN	Why overrides
+
+PLUGIN_LIBRARYOVERRIDES_WHY_INTRO
+	EN	Lyrion builds your library from tags, and some of what it shows can't be fixed by editing them:
+
+PLUGIN_LIBRARYOVERRIDES_WHY_MBID
+	EN	Artist names: when files carry MusicBrainz artist IDs, Lyrion names the artist after the first file it scanned with that ID. Different spellings in your other files' (album) artist tags are ignored.
+
+PLUGIN_LIBRARYOVERRIDES_WHY_SORT
+	EN	Sort order: Lyrion keeps one sort name per artist, taken from whichever of their tracks it happened to scan with a sort tag. One odd tag among hundreds of tracks decides where the artist is filed.
+
+PLUGIN_LIBRARYOVERRIDES_WHY_ONLINE
+	EN	Online services: you can't edit the tags of albums from Spotify (Spotty) and other services in your library.
+
+PLUGIN_LIBRARYOVERRIDES_WHY_HOW
+	EN	Overrides are stored by this plugin, applied to the library after every scan (including "Clear library and rescan everything" and online library refreshes), and never change your files. Add them from an album's or artist's menu ("More" in Material): Library overrides…
+
+PLUGIN_LIBRARYOVERRIDES_ALBUMS
+	EN	Album overrides
+
+PLUGIN_LIBRARYOVERRIDES_ALBUMS_DESC
+	EN	Albums whose album artist you changed. Tick Remove and save to put an album back.
+
+PLUGIN_LIBRARYOVERRIDES_ALBUMS_NONE
+	EN	No album overrides yet. Open an album's menu and choose "Library overrides…".
+
+PLUGIN_LIBRARYOVERRIDES_ALBUM
+	EN	Album
+
+PLUGIN_LIBRARYOVERRIDES_FROM
+	EN	Original album artist
+
+PLUGIN_LIBRARYOVERRIDES_TO
+	EN	Album artist now
+
+PLUGIN_LIBRARYOVERRIDES_SOURCE
+	EN	Source
+
+PLUGIN_LIBRARYOVERRIDES_CREATED
+	EN	Added
+
+PLUGIN_LIBRARYOVERRIDES_REMOVE_COLUMN
+	EN	Remove
+
+PLUGIN_LIBRARYOVERRIDES_ARTISTS
+	EN	Artist overrides
+
+PLUGIN_LIBRARYOVERRIDES_ARTISTS_DESC
+	EN	Artists you renamed or merged into another artist. A merge moves every credit (album artist, track artist, composer…), including albums the artist gets later. Tick Remove and save to undo one.
+
+PLUGIN_LIBRARYOVERRIDES_ARTISTS_NONE
+	EN	No artist overrides yet. Open an artist's menu and choose "Library overrides…".
+
+PLUGIN_LIBRARYOVERRIDES_ARTIST
 	EN	Artist
 
-PLUGIN_MERGEARTISTS_RULE_TO
-	EN	Now
+PLUGIN_LIBRARYOVERRIDES_OVERRIDE
+	EN	Override
 
-PLUGIN_MERGEARTISTS_RULE_TYPE
-	EN	Change
+PLUGIN_LIBRARYOVERRIDES_RENAMED_TO
+	EN	Renamed to %s
 
-PLUGIN_MERGEARTISTS_TYPE_RENAME
-	EN	Renamed
+PLUGIN_LIBRARYOVERRIDES_MERGED_INTO
+	EN	Merged into %s
 
-PLUGIN_MERGEARTISTS_TYPE_MERGE
-	EN	Merged
+PLUGIN_LIBRARYOVERRIDES_LIBRARY
+	EN	Library-wide overrides
 
-PLUGIN_MERGEARTISTS_RULES_NONE
-	EN	No artists have been renamed or merged yet.
+PLUGIN_LIBRARYOVERRIDES_IGNORE_SORT_DESC
+	EN	Sort every artist by the name you see, ignoring ALBUMARTISTSORT/ARTISTSORT tags (so "David Hillyard" sorts under D, even if one of his tracks says "Hillyard, David"). Leading words such as "The" are still skipped, as set in Settings → Advanced → Ignored Articles. To go back to the sort tags, untick this and then clear the library and rescan everything.
+
+PLUGIN_LIBRARYOVERRIDES_IGNORE_SORT_LABEL
+	EN	Ignore artist sort tags
+
+PLUGIN_LIBRARYOVERRIDES_SORT_UPDATED
+	EN	Artist sort tags are now ignored: updated the sort name of %s artist(s).
+
+PLUGIN_LIBRARYOVERRIDES_SORT_RESCAN
+	EN	Artist sort tags are used again after the next "Clear library and rescan everything".
+
+PLUGIN_LIBRARYOVERRIDES_REAPPLY
+	EN	Maintenance
+
+PLUGIN_LIBRARYOVERRIDES_REAPPLY_DESC
+	EN	Overrides are re-applied automatically after every scan. Use this if something shows up the old way anyway.
+
+PLUGIN_LIBRARYOVERRIDES_REAPPLY_LABEL
+	EN	Re-apply all overrides when saving
+
+PLUGIN_LIBRARYOVERRIDES_REAPPLIED
+	EN	Re-applied overrides: %s change(s).

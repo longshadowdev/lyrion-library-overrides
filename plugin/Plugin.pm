@@ -1,14 +1,14 @@
-package Plugins::MergeArtists::Plugin;
+package Plugins::LibraryOverrides::Plugin;
 
-# Merge Artists - move a release to a different album artist, rename an
-# artist, or merge one artist into another.
+# Library Overrides - override how albums and artists appear in the library,
+# without touching tags: an album's album artist, an artist's name (rename or
+# merge into another artist), and library-wide artist sort order.
 #
-# Adds "Move to another artist…" to every album's info ("More") menu, and
-# "Rename or merge artist…" to every artist's. A move
-# is stored as an override keyed by a stable album key, applied to the
-# library database straight away, and re-applied after every scan, so it
-# survives rescans and works for online-library albums (Spotty etc.) whose
-# tags can't be edited.
+# Adds "Library overrides…" to every album's and artist's info ("More") menu.
+# Overrides are stored in prefs (Overrides.pm), applied to the library
+# database straight away, and re-applied after every scan, so they survive
+# rescans and work for online-library albums (Spotty etc.) whose tags can't
+# be edited.
 #
 # This program is free software; you can redistribute it and/or
 # modify it under the terms of the GNU General Public License,
@@ -22,14 +22,14 @@ use Slim::Music::Import;
 use Slim::Utils::Log;
 use Slim::Utils::Strings qw(cstring);
 
-use Plugins::MergeArtists::Apply;
-use Plugins::MergeArtists::Artists;
-use Plugins::MergeArtists::Overrides;
+use Plugins::LibraryOverrides::Apply;
+use Plugins::LibraryOverrides::Artists;
+use Plugins::LibraryOverrides::Overrides;
 
 my $log = Slim::Utils::Log->addLogCategory({
-	category     => 'plugin.mergeartists',
+	category     => 'plugin.libraryoverrides',
 	defaultLevel => 'WARN',
-	description  => 'PLUGIN_MERGEARTISTS',
+	description  => 'PLUGIN_LIBRARYOVERRIDES',
 });
 
 use constant MAX_RESULTS => 50;
@@ -38,16 +38,16 @@ sub initPlugin {
 	my $class = shift;
 
 	if ( main::WEBUI ) {
-		require Plugins::MergeArtists::Settings;
-		Plugins::MergeArtists::Settings->new();
+		require Plugins::LibraryOverrides::Settings;
+		Plugins::LibraryOverrides::Settings->new();
 	}
 
-	Slim::Menu::AlbumInfo->registerInfoProvider( mergeartists => (
+	Slim::Menu::AlbumInfo->registerInfoProvider( libraryoverrides => (
 		after => 'top',
 		func  => \&albumInfoMenu,
 	) );
 
-	Slim::Menu::ArtistInfo->registerInfoProvider( mergeartists => (
+	Slim::Menu::ArtistInfo->registerInfoProvider( libraryoverrides => (
 		after => 'top',
 		func  => \&artistInfoMenu,
 	) );
@@ -60,7 +60,7 @@ sub initPlugin {
 	$class->SUPER::initPlugin(@_);
 }
 
-sub getDisplayName { 'PLUGIN_MERGEARTISTS' }
+sub getDisplayName { 'PLUGIN_LIBRARYOVERRIDES' }
 
 sub albumInfoMenu {
 	my ( $client, $url, $album ) = @_;
@@ -68,25 +68,25 @@ sub albumInfoMenu {
 	return unless $album && $album->id;
 
 	my $albumId = $album->id;
-	my ($key)   = Plugins::MergeArtists::Apply->albumKey($albumId);
+	my ($key)   = Plugins::LibraryOverrides::Apply->albumKey($albumId);
 	return unless $key;
 
-	my $override = Plugins::MergeArtists::Overrides->get($key);
-	my %current  = map { $_ => 1 } Plugins::MergeArtists::Apply->albumArtistIds($albumId);
+	my $override = Plugins::LibraryOverrides::Overrides->getAlbum($key);
+	my %current  = map { $_ => 1 } Plugins::LibraryOverrides::Apply->albumArtistIds($albumId);
 	my @items;
 
 	if ($override) {
 		push @items, {
-			name        => cstring($client, 'PLUGIN_MERGEARTISTS_UNDO', _show(join(', ', @{ $override->{fromArtists} || [] }))),
+			name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_REMOVE_ALBUM_ARTIST', _show(join(', ', @{ $override->{fromArtists} || [] }))),
 			type        => 'link',
-			url         => \&undoMove,
+			url         => \&removeAlbumOverrideItem,
 			passthrough => [{ key => $key }],
 		};
 	}
 
 	for my $suggestion ( _similarArtists(\%current) ) {
 		push @items, {
-			name        => cstring($client, 'PLUGIN_MERGEARTISTS_MOVE_TO', _show($suggestion->{name})),
+			name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_ALBUM_ARTIST_TO', _show($suggestion->{name})),
 			type        => 'link',
 			url         => \&confirmMove,
 			passthrough => [{ album_id => $albumId, contributor_id => $suggestion->{id} }],
@@ -94,14 +94,14 @@ sub albumInfoMenu {
 	}
 
 	push @items, {
-		name        => cstring($client, 'PLUGIN_MERGEARTISTS_SEARCH'),
+		name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_ALBUM_ARTIST_SEARCH'),
 		type        => 'search',
 		url         => \&searchArtists,
 		passthrough => [{ album_id => $albumId }],
 	};
 
 	return {
-		name  => cstring($client, 'PLUGIN_MERGEARTISTS_MENU'),
+		name  => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_MENU'),
 		type  => 'link',
 		items => \@items,
 	};
@@ -115,8 +115,8 @@ sub searchArtists {
 
 	# Called for an album (move it) or an artist (move all its albums)
 	my %current = $pt->{artist_id}
-		? ($pt->{artist_id} => 1, Plugins::MergeArtists::Artists->_vaId => 1)
-		: map { $_ => 1 } Plugins::MergeArtists::Apply->albumArtistIds($pt->{album_id});
+		? ($pt->{artist_id} => 1, Plugins::LibraryOverrides::Artists->_vaId => 1)
+		: map { $_ => 1 } Plugins::LibraryOverrides::Apply->albumArtistIds($pt->{album_id});
 
 	my $rows = length $search ? Slim::Schema->dbh->selectall_arrayref(q{
 		SELECT c.id, c.name, COUNT(DISTINCT ca.album)
@@ -131,7 +131,7 @@ sub searchArtists {
 	my @items = map {
 		my ($id, $name, $albums) = @$_;
 		{
-			name        => cstring($client, 'PLUGIN_MERGEARTISTS_ARTIST_ALBUMS', _show($name), $albums),
+			name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_ARTIST_ALBUMS', _show($name), $albums),
 			type        => 'link',
 			url         => $pt->{artist_id} ? \&confirmMerge : \&confirmMove,
 			passthrough => [ $pt->{artist_id}
@@ -142,7 +142,7 @@ sub searchArtists {
 
 	splice @items, MAX_RESULTS if @items > MAX_RESULTS;
 
-	@items = ({ name => cstring($client, 'PLUGIN_MERGEARTISTS_NO_RESULTS'), type => 'text' }) unless @items;
+	@items = ({ name => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_NO_RESULTS'), type => 'text' }) unless @items;
 
 	$cb->({ items => \@items });
 }
@@ -151,10 +151,10 @@ sub confirmMove {
 	my ( $client, $cb, $args, $pt ) = @_;
 
 	my ($title) = Slim::Schema->dbh->selectrow_array('SELECT title FROM albums WHERE id = ?', undef, $pt->{album_id});
-	my $to = Plugins::MergeArtists::Apply->contributorName($pt->{contributor_id});
+	my $to = Plugins::LibraryOverrides::Apply->contributorName($pt->{contributor_id});
 
 	$cb->({ items => [{
-		name        => cstring($client, 'PLUGIN_MERGEARTISTS_CONFIRM', _show($title), _show($to)),
+		name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_CONFIRM_ALBUM_ARTIST', _show($title), _show($to)),
 		type        => 'link',
 		url         => \&doMove,
 		passthrough => [$pt],
@@ -168,19 +168,19 @@ sub doMove {
 	my $message = eval { __PACKAGE__->move($pt->{album_id}, $pt->{contributor_id}, $client) };
 	if ($@) {
 		$log->error("Moving album $pt->{album_id} failed: $@");
-		$message = cstring($client, 'PLUGIN_MERGEARTISTS_FAILED', $@);
+		$message = cstring($client, 'PLUGIN_LIBRARYOVERRIDES_FAILED', $@);
 	}
 
 	$cb->({ items => [{ name => $message, type => 'text' }] });
 }
 
-sub undoMove {
+sub removeAlbumOverrideItem {
 	my ( $client, $cb, $args, $pt ) = @_;
 
-	my $message = eval { __PACKAGE__->undo($pt->{key}, $client) };
+	my $message = eval { __PACKAGE__->removeAlbumOverride($pt->{key}, $client) };
 	if ($@) {
 		$log->error("Undoing override $pt->{key} failed: $@");
-		$message = cstring($client, 'PLUGIN_MERGEARTISTS_FAILED', $@);
+		$message = cstring($client, 'PLUGIN_LIBRARYOVERRIDES_FAILED', $@);
 	}
 
 	$cb->({ items => [{ name => $message, type => 'text' }] });
@@ -192,28 +192,28 @@ sub artistInfoMenu {
 	return unless $artist && $artist->id;
 
 	my $id = $artist->id;
-	my $artists = 'Plugins::MergeArtists::Artists';
+	my $artists = 'Plugins::LibraryOverrides::Artists';
 	return if $artists->isVariousArtists($id);
 
-	my $name = Plugins::MergeArtists::Apply->contributorName($id);
+	my $name = Plugins::LibraryOverrides::Apply->contributorName($id);
 	return unless defined $name;
 
-	my $rules = Plugins::MergeArtists::Overrides->rules;
+	my $rules = Plugins::LibraryOverrides::Overrides->artists;
 	my @items;
 
-	# Undo for rules that renamed or merged other artists into this one
+	# "Remove override" for artist overrides that renamed or merged other artists into this one
 	for my $key (sort { lc($rules->{$a}{fromName}) cmp lc($rules->{$b}{fromName}) } grep { $rules->{$_}{toName} eq $name } keys %$rules) {
 		my $rule = $rules->{$key};
 		push @items, {
-			name        => cstring($client, $rule->{type} eq 'rename' ? 'PLUGIN_MERGEARTISTS_RULE_UNDO_RENAME' : 'PLUGIN_MERGEARTISTS_RULE_UNDO_MERGE', _show($rule->{fromName})),
+			name        => cstring($client, $rule->{type} eq 'rename' ? 'PLUGIN_LIBRARYOVERRIDES_REMOVE_RENAME' : 'PLUGIN_LIBRARYOVERRIDES_REMOVE_MERGE', _show($rule->{fromName})),
 			type        => 'link',
-			url         => \&undoRuleItem,
+			url         => \&removeArtistOverrideItem,
 			passthrough => [{ key => $key }],
 		};
 	}
 
 	push @items, {
-		name        => cstring($client, 'PLUGIN_MERGEARTISTS_RENAME'),
+		name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_RENAME'),
 		type        => 'search',
 		url         => \&confirmRename,
 		passthrough => [{ artist_id => $id }],
@@ -222,7 +222,7 @@ sub artistInfoMenu {
 	for my $suggestion ( _similarArtists({ $id => 1 }) ) {
 		next if $artists->isVariousArtists($suggestion->{id});
 		push @items, {
-			name        => cstring($client, 'PLUGIN_MERGEARTISTS_MERGE_TO', _show($suggestion->{name})),
+			name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_MERGE_TO', _show($suggestion->{name})),
 			type        => 'link',
 			url         => \&confirmMerge,
 			passthrough => [{ artist_id => $id, contributor_id => $suggestion->{id} }],
@@ -230,14 +230,14 @@ sub artistInfoMenu {
 	}
 
 	push @items, {
-		name        => cstring($client, 'PLUGIN_MERGEARTISTS_MERGE_SEARCH'),
+		name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_MERGE_SEARCH'),
 		type        => 'search',
 		url         => \&searchArtists,
 		passthrough => [{ artist_id => $id }],
 	};
 
 	return {
-		name  => cstring($client, 'PLUGIN_MERGEARTISTS_ARTIST_MENU'),
+		name  => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_MENU'),
 		type  => 'link',
 		items => \@items,
 	};
@@ -247,23 +247,23 @@ sub confirmRename {
 	my ( $client, $cb, $args, $pt ) = @_;
 
 	my $new = _input($args->{search});
-	my $old = Plugins::MergeArtists::Apply->contributorName($pt->{artist_id});
+	my $old = Plugins::LibraryOverrides::Apply->contributorName($pt->{artist_id});
 
 	if (!length $new || !defined $old || $new eq $old) {
-		$cb->({ items => [{ name => cstring($client, 'PLUGIN_MERGEARTISTS_SAME_NAME'), type => 'text' }] });
+		$cb->({ items => [{ name => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_SAME_NAME'), type => 'text' }] });
 		return;
 	}
 
 	# Renaming to an existing artist's name merges into it
-	my ($existing) = Plugins::MergeArtists::Artists->idsNamed($new, $pt->{artist_id});
+	my ($existing) = Plugins::LibraryOverrides::Artists->idsNamed($new, $pt->{artist_id});
 	if ($existing) {
 		return confirmMerge($client, $cb, $args, { artist_id => $pt->{artist_id}, contributor_id => $existing });
 	}
 
 	$cb->({ items => [{
-		name        => cstring($client, 'PLUGIN_MERGEARTISTS_CONFIRM_RENAME', _show($old), _show($new)),
+		name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_CONFIRM_RENAME', _show($old), _show($new)),
 		type        => 'link',
-		url         => \&doArtistRule,
+		url         => \&doArtistOverride,
 		passthrough => [{ artist_id => $pt->{artist_id}, new_name => $new }],
 		nextWindow  => 'refresh',
 	}] });
@@ -272,21 +272,21 @@ sub confirmRename {
 sub confirmMerge {
 	my ( $client, $cb, $args, $pt ) = @_;
 
-	my $apply = 'Plugins::MergeArtists::Apply';
+	my $apply = 'Plugins::LibraryOverrides::Apply';
 
 	$cb->({ items => [{
-		name        => cstring($client, 'PLUGIN_MERGEARTISTS_CONFIRM_MERGE',
+		name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_CONFIRM_MERGE',
 			_show($apply->contributorName($pt->{artist_id})),
 			_show($apply->contributorName($pt->{contributor_id})),
-			Plugins::MergeArtists::Artists->albumCount($pt->{artist_id})),
+			Plugins::LibraryOverrides::Artists->albumCount($pt->{artist_id})),
 		type        => 'link',
-		url         => \&doArtistRule,
+		url         => \&doArtistOverride,
 		passthrough => [$pt],
 		nextWindow  => 'refresh',
 	}] });
 }
 
-sub doArtistRule {
+sub doArtistOverride {
 	my ( $client, $cb, $args, $pt ) = @_;
 
 	my $message = eval {
@@ -296,19 +296,19 @@ sub doArtistRule {
 	};
 	if ($@) {
 		$log->error("Renaming or merging artist $pt->{artist_id} failed: $@");
-		$message = cstring($client, 'PLUGIN_MERGEARTISTS_FAILED', $@);
+		$message = cstring($client, 'PLUGIN_LIBRARYOVERRIDES_FAILED', $@);
 	}
 
 	$cb->({ items => [{ name => $message, type => 'text' }] });
 }
 
-sub undoRuleItem {
+sub removeArtistOverrideItem {
 	my ( $client, $cb, $args, $pt ) = @_;
 
-	my $message = eval { __PACKAGE__->undoRule($pt->{key}, $client) };
+	my $message = eval { __PACKAGE__->removeArtistOverride($pt->{key}, $client) };
 	if ($@) {
-		$log->error("Undoing artist rule $pt->{key} failed: $@");
-		$message = cstring($client, 'PLUGIN_MERGEARTISTS_FAILED', $@);
+		$log->error("Undoing artist override $pt->{key} failed: $@");
+		$message = cstring($client, 'PLUGIN_LIBRARYOVERRIDES_FAILED', $@);
 	}
 
 	$cb->({ items => [{ name => $message, type => 'text' }] });
@@ -318,34 +318,34 @@ sub undoRuleItem {
 sub renameArtist {
 	my ( $class, $id, $newName, $client ) = @_;
 
-	my ($existing) = Plugins::MergeArtists::Artists->idsNamed($newName, $id);
+	my ($existing) = Plugins::LibraryOverrides::Artists->idsNamed($newName, $id);
 	return $class->mergeArtist($id, $existing, $client) if $existing;
 
-	return $class->_addRule($id, $newName, undef, $client);
+	return $class->_addArtistOverride($id, $newName, undef, $client);
 }
 
 # Move all of an artist's albums (and every other credit) to another artist.
 sub mergeArtist {
 	my ( $class, $id, $toId, $client ) = @_;
 
-	my $toName = Plugins::MergeArtists::Apply->contributorName($toId) // die "unknown artist $toId\n";
+	my $toName = Plugins::LibraryOverrides::Apply->contributorName($toId) // die "unknown artist $toId\n";
 	die "can't merge an artist into itself\n" if $id == $toId;
 
-	return $class->_addRule($id, $toName, $toId, $client);
+	return $class->_addArtistOverride($id, $toName, $toId, $client);
 }
 
-sub _addRule {
+sub _addArtistOverride {
 	my ( $class, $id, $toName, $toId, $client ) = @_;
 
-	my $artists  = 'Plugins::MergeArtists::Artists';
-	my $fromName = Plugins::MergeArtists::Apply->contributorName($id) // die "unknown artist $id\n";
+	my $artists  = 'Plugins::LibraryOverrides::Artists';
+	my $fromName = Plugins::LibraryOverrides::Apply->contributorName($id) // die "unknown artist $id\n";
 	die "can't change Various Artists\n" if $artists->isVariousArtists($id) || ($toId && $artists->isVariousArtists($toId));
 
 	# Renaming or merging back to where an artist came from is an undo
-	my $rules = Plugins::MergeArtists::Overrides->rules;
-	my $back  = $artists->ruleKey($toName);
+	my $rules = Plugins::LibraryOverrides::Overrides->artists;
+	my $back  = $artists->key($toName);
 	if ($rules->{$back} && $rules->{$back}{toName} eq $fromName) {
-		return $class->undoRule($back, $client);
+		return $class->removeArtistOverride($back, $client);
 	}
 
 	my $albums = $artists->albumCount($id);
@@ -357,29 +357,29 @@ sub _addRule {
 		undo     => $artists->snapshot($id, $toId),
 	};
 
-	Plugins::MergeArtists::Overrides->setRule($artists->ruleKey($fromName), $rule);
-	$artists->applyRule($rule);
+	Plugins::LibraryOverrides::Overrides->setArtist($artists->key($fromName), $rule);
+	$artists->applyOverride($rule);
 	_libraryChanged();
 
-	main::INFOLOG && $log->is_info && $log->info("Added artist rule: $rule->{type} '$fromName' -> '$toName'");
+	main::INFOLOG && $log->is_info && $log->info("Added artist override: $rule->{type} '$fromName' -> '$toName'");
 
 	return $toId
-		? cstring($client, 'PLUGIN_MERGEARTISTS_MERGED', _show($fromName), _show($toName), $albums)
-		: cstring($client, 'PLUGIN_MERGEARTISTS_RENAMED', _show($fromName), _show($toName));
+		? cstring($client, 'PLUGIN_LIBRARYOVERRIDES_ADDED_MERGE', _show($fromName), _show($toName), $albums)
+		: cstring($client, 'PLUGIN_LIBRARYOVERRIDES_ADDED_RENAME', _show($fromName), _show($toName));
 }
 
-sub undoRule {
+sub removeArtistOverride {
 	my ( $class, $key, $client ) = @_;
 
-	my $rule = Plugins::MergeArtists::Overrides->removeRule($key)
-		or return cstring($client, 'PLUGIN_MERGEARTISTS_NO_OVERRIDE');
+	my $rule = Plugins::LibraryOverrides::Overrides->removeArtist($key)
+		or return cstring($client, 'PLUGIN_LIBRARYOVERRIDES_NO_OVERRIDE');
 
-	Plugins::MergeArtists::Artists->undo($rule);
+	Plugins::LibraryOverrides::Artists->undo($rule);
 	_libraryChanged();
 
-	main::INFOLOG && $log->is_info && $log->info("Undid artist rule: $rule->{type} '$rule->{fromName}' -> '$rule->{toName}'");
+	main::INFOLOG && $log->is_info && $log->info("Undid artist override: $rule->{type} '$rule->{fromName}' -> '$rule->{toName}'");
 
-	return cstring($client, $rule->{type} eq 'rename' ? 'PLUGIN_MERGEARTISTS_RULE_UNDONE_RENAME' : 'PLUGIN_MERGEARTISTS_RULE_UNDONE_MERGE',
+	return cstring($client, $rule->{type} eq 'rename' ? 'PLUGIN_LIBRARYOVERRIDES_REMOVED_RENAME' : 'PLUGIN_LIBRARYOVERRIDES_REMOVED_MERGE',
 		_show($rule->{fromName}), _show($rule->{toName}));
 }
 
@@ -405,21 +405,21 @@ sub _input {
 sub move {
 	my ( $class, $albumId, $toId, $client ) = @_;
 
-	my $apply = 'Plugins::MergeArtists::Apply';
+	my $apply = 'Plugins::LibraryOverrides::Apply';
 	my ($key, $title) = $apply->albumKey($albumId) or die "unknown album $albumId\n";
 	my $toName = $apply->contributorName($toId) // die "unknown artist $toId\n";
 
-	my $existing = Plugins::MergeArtists::Overrides->get($key);
+	my $existing = Plugins::LibraryOverrides::Overrides->getAlbum($key);
 
 	# Moving back to where it came from is an undo.
 	if ($existing && grep { $_ eq $toName } @{ $existing->{fromArtists} || [] }) {
-		return $class->undo($key, $client);
+		return $class->removeAlbumOverride($key, $client);
 	}
 
 	my @from = grep { $_ != $toId } $apply->albumArtistIds($albumId);
-	return cstring($client, 'PLUGIN_MERGEARTISTS_ALREADY', _show($title), _show($toName)) unless @from;
+	return cstring($client, 'PLUGIN_LIBRARYOVERRIDES_ALREADY', _show($title), _show($toName)) unless @from;
 
-	Plugins::MergeArtists::Overrides->set($key, {
+	Plugins::LibraryOverrides::Overrides->setAlbum($key, {
 		title       => $title,
 		toArtist    => $toName,
 		toMbid      => $apply->contributorMbid($toId),
@@ -429,35 +429,35 @@ sub move {
 		created     => $existing ? $existing->{created}     : time(),
 	});
 
-	my @originalIds = $apply->contributorIdsByName(@{ Plugins::MergeArtists::Overrides->get($key)->{fromArtists} || [] });
+	my @originalIds = $apply->contributorIdsByName(@{ Plugins::LibraryOverrides::Overrides->getAlbum($key)->{fromArtists} || [] });
 	$apply->moveAlbum($_, $toId, @originalIds) for $apply->findAlbums($key, $title);
 	_libraryChanged();
 
 	main::INFOLOG && $log->is_info && $log->info("Moved '$title' ($key) to '$toName'");
 
-	return cstring($client, 'PLUGIN_MERGEARTISTS_DONE', _show($title), _show($toName));
+	return cstring($client, 'PLUGIN_LIBRARYOVERRIDES_ADDED_ALBUM_ARTIST', _show($title), _show($toName));
 }
 
 # Remove an override and put its album(s) back the way they were.
-sub undo {
+sub removeAlbumOverride {
 	my ( $class, $key, $client ) = @_;
 
-	my $override = Plugins::MergeArtists::Overrides->remove($key)
-		or return cstring($client, 'PLUGIN_MERGEARTISTS_NO_OVERRIDE');
+	my $override = Plugins::LibraryOverrides::Overrides->removeAlbum($key)
+		or return cstring($client, 'PLUGIN_LIBRARYOVERRIDES_NO_OVERRIDE');
 
-	my $apply = 'Plugins::MergeArtists::Apply';
+	my $apply = 'Plugins::LibraryOverrides::Apply';
 	$apply->restore($_, $override->{undo}) for $apply->findAlbums($key, $override->{title});
-	# An original artist that has since been renamed or merged follows its rule
-	Plugins::MergeArtists::Artists->applyRule($_) for values %{ Plugins::MergeArtists::Overrides->rules };
+	# An original artist that has since been renamed or merged follows its override
+	Plugins::LibraryOverrides::Artists->applyOverride($_) for values %{ Plugins::LibraryOverrides::Overrides->artists };
 	_libraryChanged();
 
 	main::INFOLOG && $log->is_info && $log->info("Undid override for '$override->{title}' ($key)");
 
-	return cstring($client, 'PLUGIN_MERGEARTISTS_UNDONE', _show($override->{title}), _show(join(', ', @{ $override->{fromArtists} || [] })));
+	return cstring($client, 'PLUGIN_LIBRARYOVERRIDES_REMOVED_ALBUM_ARTIST', _show($override->{title}), _show(join(', ', @{ $override->{fromArtists} || [] })));
 }
 
 sub reapplyAll {
-	my $changed = eval { Plugins::MergeArtists::Apply->applyAll(Plugins::MergeArtists::Overrides->all) };
+	my $changed = eval { Plugins::LibraryOverrides::Apply->applyAll(Plugins::LibraryOverrides::Overrides->albums) };
 	if ($@) {
 		$log->error("Re-applying overrides failed: $@");
 		return 0;
@@ -472,7 +472,7 @@ sub reapplyAll {
 }
 
 sub resetSortNames {
-	my $changed = eval { Plugins::MergeArtists::Apply->resetSortNames };
+	my $changed = eval { Plugins::LibraryOverrides::Apply->resetSortNames };
 	if ($@) {
 		$log->error("Resetting sort names failed: $@");
 		return 0;
@@ -501,7 +501,7 @@ sub _libraryChanged {
 	# Material re-reads "serverstatus" (and so the last scan time) when it's
 	# pushed, which happens on any "rescan ..." notification, else only once a
 	# minute. Handlers of "rescan done" (scan queue, auto-rescan) don't match this.
-	Slim::Control::Request::notifyFromArray(undef, ['rescan', 'mergeartists']);
+	Slim::Control::Request::notifyFromArray(undef, ['rescan', 'libraryoverrides']);
 }
 
 # Artists whose names differ from the album's artist only by case, accents,

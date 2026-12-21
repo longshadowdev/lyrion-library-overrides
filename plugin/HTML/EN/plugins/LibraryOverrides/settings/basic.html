@@ -1,0 +1,79 @@
+[% PROCESS settings/header.html %]
+
+	[% WRAPPER setting title="PLUGIN_LIBRARYOVERRIDES_WHY" desc="" %]
+		<p>[% "PLUGIN_LIBRARYOVERRIDES_WHY_INTRO" | string %]</p>
+		<ul>
+			<li>[% "PLUGIN_LIBRARYOVERRIDES_WHY_MBID" | string %]</li>
+			<li>[% "PLUGIN_LIBRARYOVERRIDES_WHY_SORT" | string %]</li>
+			<li>[% "PLUGIN_LIBRARYOVERRIDES_WHY_ONLINE" | string %]</li>
+		</ul>
+		<p>[% "PLUGIN_LIBRARYOVERRIDES_WHY_HOW" | string %]</p>
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_LIBRARYOVERRIDES_ALBUMS" desc="PLUGIN_LIBRARYOVERRIDES_ALBUMS_DESC" %]
+		[% IF albumOverrides.size %]
+		<table>
+			<tr>
+				<th style="text-align: left; padding-right: 1em;">[% "PLUGIN_LIBRARYOVERRIDES_ALBUM" | string %]</th>
+				<th style="text-align: left; padding-right: 1em;">[% "PLUGIN_LIBRARYOVERRIDES_FROM" | string %]</th>
+				<th style="text-align: left; padding-right: 1em;">[% "PLUGIN_LIBRARYOVERRIDES_TO" | string %]</th>
+				<th style="text-align: left; padding-right: 1em;">[% "PLUGIN_LIBRARYOVERRIDES_SOURCE" | string %]</th>
+				<th style="text-align: left; padding-right: 1em;">[% "PLUGIN_LIBRARYOVERRIDES_CREATED" | string %]</th>
+				<th style="text-align: center;">[% "PLUGIN_LIBRARYOVERRIDES_REMOVE_COLUMN" | string %]</th>
+			</tr>
+			[% FOREACH o = albumOverrides %]
+			<tr>
+				<td style="padding-right: 1em;">[% o.title | html %]</td>
+				<td style="padding-right: 1em;">[% o.from | html %]</td>
+				<td style="padding-right: 1em;">[% o.to | html %]</td>
+				<td style="padding-right: 1em;">[% o.source | html %]</td>
+				<td style="padding-right: 1em;">[% o.created | html %]</td>
+				<td style="text-align: center;">
+					<input type="hidden" name="albumKey[% loop.index %]" value="[% o.key | html %]">
+					<input type="checkbox" name="removeAlbum[% loop.index %]" value="1">
+				</td>
+			</tr>
+			[% END %]
+		</table>
+		[% ELSE %]
+			<p>[% "PLUGIN_LIBRARYOVERRIDES_ALBUMS_NONE" | string %]</p>
+		[% END %]
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_LIBRARYOVERRIDES_ARTISTS" desc="PLUGIN_LIBRARYOVERRIDES_ARTISTS_DESC" %]
+		[% IF artistOverrides.size %]
+		<table>
+			<tr>
+				<th style="text-align: left; padding-right: 1em;">[% "PLUGIN_LIBRARYOVERRIDES_ARTIST" | string %]</th>
+				<th style="text-align: left; padding-right: 1em;">[% "PLUGIN_LIBRARYOVERRIDES_OVERRIDE" | string %]</th>
+				<th style="text-align: left; padding-right: 1em;">[% "PLUGIN_LIBRARYOVERRIDES_CREATED" | string %]</th>
+				<th style="text-align: center;">[% "PLUGIN_LIBRARYOVERRIDES_REMOVE_COLUMN" | string %]</th>
+			</tr>
+			[% FOREACH o = artistOverrides %]
+			<tr>
+				<td style="padding-right: 1em;">[% o.artist | html %]</td>
+				<td style="padding-right: 1em;">[% o.override | html %]</td>
+				<td style="padding-right: 1em;">[% o.created | html %]</td>
+				<td style="text-align: center;">
+					<input type="hidden" name="artistKey[% loop.index %]" value="[% o.key | html %]">
+					<input type="checkbox" name="removeArtist[% loop.index %]" value="1">
+				</td>
+			</tr>
+			[% END %]
+		</table>
+		[% ELSE %]
+			<p>[% "PLUGIN_LIBRARYOVERRIDES_ARTISTS_NONE" | string %]</p>
+		[% END %]
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_LIBRARYOVERRIDES_LIBRARY" desc="PLUGIN_LIBRARYOVERRIDES_IGNORE_SORT_DESC" %]
+		<input type="checkbox" name="ignoreSortTags" id="ignoreSortTags" value="1" [% IF ignoreSortTags %]checked[% END %]>
+		<label for="ignoreSortTags">[% "PLUGIN_LIBRARYOVERRIDES_IGNORE_SORT_LABEL" | string %]</label>
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_LIBRARYOVERRIDES_REAPPLY" desc="PLUGIN_LIBRARYOVERRIDES_REAPPLY_DESC" %]
+		<input type="checkbox" name="reapply" id="reapply" value="1">
+		<label for="reapply">[% "PLUGIN_LIBRARYOVERRIDES_REAPPLY_LABEL" | string %]</label>
+	[% END %]
+
+[% PROCESS settings/footer.html %]
