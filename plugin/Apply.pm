@@ -348,7 +348,7 @@ sub restore {
 }
 
 # Apply every stored override to the current database, in this order: artist,
-# genre, album artist, composer, album genre, library-wide. Returns the number
+# genre, work composer, album artist, album composer, album genre, library-wide. Returns the number
 # of changes. Missing albums are skipped: they may come back later.
 sub applyAll {
 	my ($class, $overrides, $progress) = @_;
@@ -369,6 +369,10 @@ sub applyAll {
 	for my $rule (sort { ($a->{created} || 0) <=> ($b->{created} || 0) } values %$genreRules) {
 		$changed += Plugins::LibraryOverrides::Genres->applyOverride($rule);
 	}
+
+	# Then work composers (they follow artist overrides, and album composer
+	# overrides only cover tracks outside works)
+	$changed += $class->applyWorks($rules);
 
 	for my $key (sort keys %$overrides) {
 		my $o = $overrides->{$key};
@@ -396,6 +400,21 @@ sub applyAll {
 	$changed += $class->applyAlbumGenres($genreRules, $progress);
 
 	$changed += $class->resetSortNames if Plugins::LibraryOverrides::Overrides->ignoreSortTags;
+
+	return $changed;
+}
+
+# Work composer overrides, oldest first. Returns the number of changes.
+sub applyWorks {
+	my ($class, $rules) = @_;
+
+	require Plugins::LibraryOverrides::Works;
+	my $works = Plugins::LibraryOverrides::Overrides->works;
+	my $changed = 0;
+
+	for my $rule (sort { ($a->{created} || 0) <=> ($b->{created} || 0) } values %$works) {
+		$changed += Plugins::LibraryOverrides::Works->applyOverride($rule, $rules);
+	}
 
 	return $changed;
 }

@@ -49,6 +49,13 @@ sub handler {
 			push @messages, Plugins::LibraryOverrides::Plugin->removeArtistOverride($key, $client);
 		}
 
+		my %workKeys = map { Digest::MD5::md5_hex($_) => $_ } keys %{ Plugins::LibraryOverrides::Overrides->works };
+		for (my $i = 0; defined $params->{"workKey$i"}; $i++) {
+			next unless $params->{"removeWork$i"};
+			my $key = $workKeys{ $params->{"workKey$i"} } or next;
+			push @messages, Plugins::LibraryOverrides::Plugin->removeWorkOverride($key, $client);
+		}
+
 		my %genreKeys = map { Digest::MD5::md5_hex($_) => $_ } keys %{ Plugins::LibraryOverrides::Overrides->genres };
 		for (my $i = 0; defined $params->{"genreKey$i"}; $i++) {
 			next unless $params->{"removeGenre$i"};
@@ -110,6 +117,21 @@ sub handler {
 		}
 		sort { lc($artists->{$a}{fromName} // '') cmp lc($artists->{$b}{fromName} // '') }
 		keys %$artists
+	];
+
+	my $works = $o->works;
+	$params->{workOverrides} = [
+		map {
+			my $w = $works->{$_};
+			{
+				key      => Digest::MD5::md5_hex($_),
+				work     => _show($w->{title}),
+				override => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_OVERRIDE_WORK_COMPOSER', _show($w->{fromComposer}), _show($w->{toName})),
+				created  => $w->{created} ? POSIX::strftime('%Y-%m-%d', localtime $w->{created}) : '',
+			};
+		}
+		sort { lc($works->{$a}{title} // '') cmp lc($works->{$b}{title} // '') }
+		keys %$works
 	];
 
 	my $genres = $o->genres;

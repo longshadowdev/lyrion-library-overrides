@@ -65,6 +65,32 @@
 		[% END %]
 	[% END %]
 
+	[% WRAPPER setting title="PLUGIN_LIBRARYOVERRIDES_WORKS" desc="PLUGIN_LIBRARYOVERRIDES_WORKS_DESC" %]
+		[% IF workOverrides.size %]
+		<table>
+			<tr>
+				<th style="text-align: left; padding-right: 1em;">[% "PLUGIN_LIBRARYOVERRIDES_WORK" | string %]</th>
+				<th style="text-align: left; padding-right: 1em;">[% "PLUGIN_LIBRARYOVERRIDES_OVERRIDE" | string %]</th>
+				<th style="text-align: left; padding-right: 1em;">[% "PLUGIN_LIBRARYOVERRIDES_CREATED" | string %]</th>
+				<th style="text-align: center;">[% "PLUGIN_LIBRARYOVERRIDES_REMOVE_COLUMN" | string %]</th>
+			</tr>
+			[% FOREACH o = workOverrides %]
+			<tr>
+				<td style="padding-right: 1em;">[% o.work | html %]</td>
+				<td style="padding-right: 1em;">[% o.override | html %]</td>
+				<td style="padding-right: 1em;">[% o.created | html %]</td>
+				<td style="text-align: center;">
+					<input type="hidden" name="workKey[% loop.index %]" value="[% o.key | html %]">
+					<input type="checkbox" name="removeWork[% loop.index %]" value="1">
+				</td>
+			</tr>
+			[% END %]
+		</table>
+		[% ELSE %]
+			<p>[% "PLUGIN_LIBRARYOVERRIDES_WORKS_NONE" | string %]</p>
+		[% END %]
+	[% END %]
+
 	[% WRAPPER setting title="PLUGIN_LIBRARYOVERRIDES_GENRES" desc="PLUGIN_LIBRARYOVERRIDES_GENRES_DESC" %]
 		[% IF genreOverrides.size %]
 		<table>

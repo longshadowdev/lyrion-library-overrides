@@ -24,12 +24,14 @@ my $prefs = preferences('plugin.libraryoverrides');
 
 # albumOverrides:       album artist, keyed by album key (fields above)
 # composerOverrides:    album composer, keyed by album key (see Composers.pm)
+# workOverrides:        work composer, keyed by Works::key (see Works.pm)
 # albumGenreOverrides:  album genre, keyed by album key (see Genres.pm)
 # artistOverrides:      keyed by Artists::key (see Artists.pm for the fields)
 # genreOverrides:       keyed by Genres::key (see Genres.pm for the fields)
 $prefs->init({
 	albumOverrides      => {},
 	composerOverrides   => {},
+	workOverrides       => {},
 	albumGenreOverrides => {},
 	artistOverrides     => {},
 	genreOverrides      => {},
@@ -70,6 +72,11 @@ sub getComposer    { _get('composerOverrides', $_[1]) }
 sub setComposer    { _set('composerOverrides', $_[1], $_[2]) }
 sub removeComposer { _remove('composerOverrides', $_[1]) }
 
+sub works      { _all('workOverrides') }
+sub getWork    { _get('workOverrides', $_[1]) }
+sub setWork    { _set('workOverrides', $_[1], $_[2]) }
+sub removeWork { _remove('workOverrides', $_[1]) }
+
 sub albumGenres      { _all('albumGenreOverrides') }
 sub getAlbumGenre    { _get('albumGenreOverrides', $_[1]) }
 sub setAlbumGenre    { _set('albumGenreOverrides', $_[1], $_[2]) }
@@ -84,7 +91,7 @@ sub removeGenre { _remove('genreOverrides', $_[1]) }
 sub count {
 	my $n = 0;
 	$n += scalar keys %{ $prefs->get($_) || {} }
-		for qw(albumOverrides composerOverrides albumGenreOverrides artistOverrides genreOverrides);
+		for qw(albumOverrides composerOverrides workOverrides albumGenreOverrides artistOverrides genreOverrides);
 	return $n;
 }
 

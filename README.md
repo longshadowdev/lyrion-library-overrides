@@ -44,17 +44,32 @@ The album and its tracks' artist and album artist entries now point to the new a
 Other credits stay as they are: guest track artists, composers, conductors and bands.
 **Remove override: album artist (back to …)** puts it back.
 
-The same menu sets the album's **composer** and **genre**. Each replaces what every track
-of the album has, so the album ends up with exactly one composer or genre:
+The same menu sets **composers** and the album's **genre**.
 
-- **Composer → *Name***: suggestions are near-duplicates of the album's current composers.
+Composers follow *works* (Lyrion 9's classical works, from WORK tags). For each work on the
+album there's a **Composer of "*Work*" (*composer*)…** submenu. A work override applies on
+**every album with that work**, including albums added later. The same piece tagged
+"Beethoven" on one album and "Ludwig van Beethoven" on another then becomes one work under
+one composer. Other works on the album keep their composers.
+
+Tracks that aren't part of a work (most pop albums, Spotify albums, or Lyrion before 9) get
+an album composer override instead: every such track of the album gets exactly that
+composer. On an album that has works too, these items are under
+**Composer of the other tracks…**.
+
+- **Composer → *Name***: suggestions are near-duplicates of the current composer.
 - **Composer → … (search or type a name)**: pick anyone credited in your library, or
   **New composer "…"** for a name that isn't there yet.
+
+Genre replaces what every track of the album has:
+
 - **Genre → *Genre***: suggestions are near-duplicates of the album's current genres
   ("Rock & Roll" / "Rock and Roll").
 - **Genre → … (search or type a genre)**: pick an existing genre, or **New genre "…"**.
 
-**Remove override: composer / genre (back to …)** puts back what each track had.
+**Remove override: composer / genre (back to …)** puts back what each track had. Removing
+a work override separates the work again; albums added since the override come back after
+a full rescan.
 
 ### Artist: rename or merge
 
@@ -96,7 +111,7 @@ to the tags, untick it and run *Clear library and rescan everything*.
 
 ### Settings page
 
-*Settings → Manage Plugins → Library Overrides → Settings* lists every album, artist and
+*Settings → Manage Plugins → Library Overrides → Settings* lists every album, work, artist and
 genre override, with **Remove** checkboxes. It also has the library-wide setting and a
 **Re-apply all overrides** option.
 
@@ -130,8 +145,8 @@ Requires LMS 8.3 or later.
 - Online albums are only affected once they're **in the library** (the service's
   "add to library" / Online Music Library integration). Spotty's own browse menus come
   straight from Spotify and can't be changed.
-- Composer overrides don't change *works* (LMS 9's classical works browsing): a work keeps
-  the composer from your tags.
+- Lyrion only creates works for tracks with a WORK tag, by default only in your classical
+  genres (*Settings → My Music*). Tracks without one use the album composer override.
 - Lyrion's Online Music Library genre mappings run after the scanner's re-apply step and
   can add genres to an online album. The server re-applies overrides once the scan is done,
   which removes them again.

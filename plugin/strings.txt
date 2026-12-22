@@ -102,7 +102,7 @@ PLUGIN_LIBRARYOVERRIDES_CONFIRM_COMPOSER
 	EN	Set composer of "%s" to %s
 
 PLUGIN_LIBRARYOVERRIDES_ADDED_COMPOSER
-	EN	Override added: every track of "%s" now has composer %s.
+	EN	Override added: "%s" now has composer %s.
 
 PLUGIN_LIBRARYOVERRIDES_ALREADY_COMPOSER
 	EN	"%s" already has composer %s.
@@ -112,6 +112,42 @@ PLUGIN_LIBRARYOVERRIDES_REMOVE_COMPOSER
 
 PLUGIN_LIBRARYOVERRIDES_REMOVED_COMPOSER
 	EN	Override removed: "%s" has composer %s again.
+
+PLUGIN_LIBRARYOVERRIDES_WORK_MENU
+	EN	Composer of "%s" (%s)…
+
+PLUGIN_LIBRARYOVERRIDES_CONFIRM_WORK_COMPOSER
+	EN	Set composer of "%s" to %s, on every album with this work
+
+PLUGIN_LIBRARYOVERRIDES_ADDED_WORK_COMPOSER
+	EN	Override added: "%s" now has composer %s, on every album with this work.
+
+PLUGIN_LIBRARYOVERRIDES_ALREADY_WORK_COMPOSER
+	EN	"%s" already has composer %s.
+
+PLUGIN_LIBRARYOVERRIDES_REMOVE_WORK_COMPOSER
+	EN	Remove override: composer (back to %s)
+
+PLUGIN_LIBRARYOVERRIDES_REMOVED_WORK_COMPOSER
+	EN	Override removed: "%s" has composer %s again. Albums added since come back after a full rescan.
+
+PLUGIN_LIBRARYOVERRIDES_OVERRIDE_WORK_COMPOSER
+	EN	Composer: %s → %s
+
+PLUGIN_LIBRARYOVERRIDES_WORKS
+	EN	Work overrides
+
+PLUGIN_LIBRARYOVERRIDES_WORKS_DESC
+	EN	Works (classical works in Lyrion 9) you gave another composer. They apply on every album with the work, including albums added later. Album composer overrides only change tracks that aren't part of a work. Tick Remove and save to undo one.
+
+PLUGIN_LIBRARYOVERRIDES_WORKS_NONE
+	EN	No work overrides yet. Open an album's menu, choose "Library overrides…" and then "Composer of …".
+
+PLUGIN_LIBRARYOVERRIDES_WORK
+	EN	Work
+
+PLUGIN_LIBRARYOVERRIDES_OTHER_TRACKS_MENU
+	EN	Composer of the other tracks…
 
 PLUGIN_LIBRARYOVERRIDES_GENRE_TO
 	EN	Genre → %s
