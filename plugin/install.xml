@@ -5,7 +5,7 @@
   <module>Plugins::LibraryOverrides::Plugin</module>
   <!-- Loaded in the scanner process too. Remove if you don't need a post-scan hook. -->
   <importmodule>Plugins::LibraryOverrides::Importer</importmodule>
-  <version>0.5.0</version>
+  <version>0.6.0</version>
   <description>PLUGIN_LIBRARYOVERRIDES_DESC</description>
   <creator>longshadowdev</creator>
   <homepageURL>https://github.com/longshadowdev/lyrion-library-overrides</homepageURL>
