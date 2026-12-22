@@ -2,19 +2,21 @@
 
 ## This plugin: Library Overrides
 
-Overrides how albums and artists appear in the LMS library, without touching tags. There are
-three levels: album (album artist), artist (rename / merge) and library-wide (ignore artist sort
-tags). Overrides are stored in prefs and re-applied after every scan. See README.md for the
-user view, including why overrides are needed.
+Overrides how albums, artists and genres appear in the LMS library, without touching tags.
+There are three levels: album (album artist, composer, genre), artist or genre (rename / merge)
+and library-wide (ignore artist sort tags). Overrides are stored in prefs and re-applied after
+every scan. See README.md for the user view, including why overrides are needed.
 
 | File | Role |
 | --- | --- |
-| `plugin/Plugin.pm` | Server: "Library overrides…" in album and artist info menus (suggestions, search, confirm, remove), add/remove overrides, re-apply on `rescan done` |
+| `plugin/Plugin.pm` | Server: "Library overrides…" in album, artist and genre info menus (suggestions, search, confirm, remove), add/remove overrides, re-apply on `rescan done`, `libraryoverrides items` query (the genre menu for apps) |
 | `plugin/Apply.pm` | Shared: album overrides (stable album keys, SQL for move/snapshot/restore), `applyAll` (all levels), `hideIfEmpty`, `resetSortNames` |
 | `plugin/Artists.pm` | Shared: artist overrides (rename / merge), `applyOverride`, `merge` (re-points every reference, then deletes), snapshot/undo |
-| `plugin/Overrides.pm` | Shared: prefs storage (`plugin.libraryoverrides`: `albumOverrides` keyed by album key, `artistOverrides` keyed by `artist:<name>`, `ignoreSortTags`). Only the server writes, and flushes at once |
+| `plugin/Composers.pm` | Shared: album composer overrides (replace role 2 on the album and its tracks), snapshot/restore |
+| `plugin/Genres.pm` | Shared: album genre overrides (replace `genre_track` rows), genre overrides (rename / merge), snapshot/undo, deletes emptied genres |
+| `plugin/Overrides.pm` | Shared: prefs storage (`plugin.libraryoverrides`: `albumOverrides`, `composerOverrides` and `albumGenreOverrides` keyed by album key, `artistOverrides` keyed by `artist:<name>`, `genreOverrides` keyed by `genre:<name>`, `ignoreSortTags`). Only the server writes, and flushes at once |
 | `plugin/Importer.pm` | Scanner: post-scan importer (weight 95) that calls `applyAll` |
-| `plugin/Settings.pm` | Settings page: why, album and artist override tables with Remove, library-wide setting, re-apply |
+| `plugin/Settings.pm` | Settings page: why, album (all kinds), artist and genre override tables with Remove, library-wide setting, re-apply |
 | `t/smoke.pl` | End-to-end test of every override level, wipe+rescan, online `extid` albums, Material-style (`menu:1`) requests, settings page |
 | `t/music/` | Fixture library (~200-byte FLACs) |
 | `t/insert-online-album.pl` | Inserts or resets an album the way online importers store it (`extid`, `spotify://` URLs) |
@@ -23,14 +25,21 @@ Invariants:
 - `Apply::moveAlbum` must be idempotent (it returns 0 when there's nothing to move), because
   both the scanner importer and the server's `rescan done` hook call it.
 - It only touches roles ARTIST/ALBUMARTIST/TRACKARTIST (1/5/6), and only rows of the
-  album's current album artist(s).
-- Artist overrides run before album overrides in `applyAll`; an album override's `toArtist`
-  is resolved through the artist overrides (`Artists::resolveName`).
+  album's current album artist(s). `Composers::apply` only touches role COMPOSER (2).
+  `Composers::apply` and `Genres::setAlbumGenre` are idempotent too.
+- `applyAll` order: artist, genre, album artist, composer, album genre, library-wide. An
+  album artist's or composer's target name is resolved through the artist overrides
+  (`Artists::resolveName`), an album genre through the genre overrides (`Genres::resolveName`).
+- LMS files tracks under a genre by `namesearch` (case and accents ignored, and "&" and
+  "-" dropped), so "Punk-Rock" and "Punk Rock" are already one genre. Genres left with no
+  tracks are deleted, or LMS would still list them.
 - Names in prefs and in SQL are UTF-8 **bytes** (LMS's DBI handle has no `sqlite_unicode`).
   `Overrides` turns names YAML loaded as characters back into bytes. Decode only for
   display (`_show`), and encode user input (`_input`).
-- `PRAGMA foreign_keys` is on: `works.composer` cascades when a contributor is deleted,
-  so re-point references before deleting one.
+- `PRAGMA foreign_keys` is on in the server only. The scanner runs the pragma inside an
+  open transaction, where SQLite ignores it. So never rely on `ON DELETE CASCADE`: delete
+  dependent rows yourself (see `Genres::_delete`). In the server `works.composer` cascades
+  when a contributor is deleted, so re-point references before deleting one.
 - Never store row ids in overrides. Use names, MBIDs, `extid` or URLs.
 - When testing menus with `albuminfo items`, look the item id up by name each time:
   the album menu's item positions change after a move.
@@ -176,6 +185,13 @@ Spaces instead of tabs break loading silently, and `scripts/check.sh` catches th
   info menus per connection (see `jive_go` in `t/smoke.pl`).
 - Material pushes `serverstatus` (and so notices a new `lastscan`) on any `rescan ...`
   notification, otherwise once a minute. `_libraryChanged` sends `rescan libraryoverrides`.
+- After a `search` item, LMS puts the term into the result items' ids (`7.2_lennon.0`).
+  Follow those ids without sending `search:` again, or the term is appended twice.
+- `genreinfo` (unlike `artistinfo`/`albuminfo`) keeps no per-connection copy of the menu,
+  and apps follow submenus without `genre_id`, so any genre submenu fails with "Bad params"
+  in Material. `genreInfoMenu` sends apps to our own `libraryoverrides items` query (an item
+  `jive` go action), which keeps that copy.
+- Track composers come back from `titles`/`songinfo` with `tags:A` (as `composer`), not `tags:c`.
 - Info-menu item ids (`item_id:` in `albuminfo items`) are positions. They change when the
   menu's contents change, so look items up by name in tests.
 - In Perl test helpers like `ok($cond, $desc)`, a failed `=~` in list context returns `()`

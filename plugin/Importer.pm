@@ -34,20 +34,20 @@ sub initPlugin {
 sub startScan {
 	my $class = shift;
 
-	my $overrides = Plugins::LibraryOverrides::Overrides->albums;
+	my $o     = 'Plugins::LibraryOverrides::Overrides';
+	my $count = $o->count;
 
-	my $count = scalar keys %$overrides;
-
-	if ($count || %{ Plugins::LibraryOverrides::Overrides->artists } || Plugins::LibraryOverrides::Overrides->ignoreSortTags) {
-		my $progress = $count && Slim::Utils::Progress->new({
+	if ($count || $o->ignoreSortTags) {
+		my $albumLevel = scalar(keys %{ $o->albums }) + scalar(keys %{ $o->composers }) + scalar(keys %{ $o->albumGenres });
+		my $progress = $albumLevel && Slim::Utils::Progress->new({
 			type  => 'importer',
 			name  => 'plugin_libraryoverrides',
-			total => $count,
+			total => $albumLevel,
 			bar   => 1,
 			every => 1,
 		});
 
-		my $changed = Plugins::LibraryOverrides::Apply->applyAll($overrides, $progress);
+		my $changed = Plugins::LibraryOverrides::Apply->applyAll($o->albums, $progress);
 
 		$progress->final if $progress;
 		Slim::Schema->forceCommit;

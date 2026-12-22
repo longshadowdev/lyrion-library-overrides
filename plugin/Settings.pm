@@ -28,9 +28,17 @@ sub handler {
 	my @messages;
 
 	if ( $params->{saveSettings} ) {
+		# Album-level overrides: "<kind>:<album key>"
+		my %remove = (
+			artist   => 'removeAlbumOverride',
+			composer => 'removeComposerOverride',
+			genre    => 'removeAlbumGenreOverride',
+		);
 		for (my $i = 0; defined $params->{"albumKey$i"}; $i++) {
 			next unless $params->{"removeAlbum$i"};
-			push @messages, Plugins::LibraryOverrides::Plugin->removeAlbumOverride($params->{"albumKey$i"}, $client);
+			my ($kind, $key) = split /:/, $params->{"albumKey$i"}, 2;
+			my $method = $remove{$kind} or next;
+			push @messages, Plugins::LibraryOverrides::Plugin->$method($key, $client);
 		}
 
 		# Artist override keys contain artist names, so the form carries a digest of them
@@ -39,6 +47,13 @@ sub handler {
 			next unless $params->{"removeArtist$i"};
 			my $key = $artistKeys{ $params->{"artistKey$i"} } or next;
 			push @messages, Plugins::LibraryOverrides::Plugin->removeArtistOverride($key, $client);
+		}
+
+		my %genreKeys = map { Digest::MD5::md5_hex($_) => $_ } keys %{ Plugins::LibraryOverrides::Overrides->genres };
+		for (my $i = 0; defined $params->{"genreKey$i"}; $i++) {
+			next unless $params->{"removeGenre$i"};
+			my $key = $genreKeys{ $params->{"genreKey$i"} } or next;
+			push @messages, Plugins::LibraryOverrides::Plugin->removeGenreOverride($key, $client);
 		}
 
 		my $ignoreSort = $params->{ignoreSortTags} ? 1 : 0;
@@ -60,24 +75,27 @@ sub handler {
 		}
 	}
 
-	my $overrides = Plugins::LibraryOverrides::Overrides->albums;
-
-	$params->{albumOverrides} = [
-		map {
-			my $o = $overrides->{$_};
-			{
-				key     => $_,
-				title   => _show($o->{title}),
-				from    => _show(join(', ', @{ $o->{fromArtists} || [] })),
-				to      => _show($o->{toArtist}),
-				source  => /^ext:([^:]+)/ ? $1 : /^mbid:/ ? 'MusicBrainz' : 'local',
-				created => $o->{created} ? POSIX::strftime('%Y-%m-%d', localtime $o->{created}) : '',
+	my $o = 'Plugins::LibraryOverrides::Overrides';
+	my @albumRows;
+	for (
+		[ artist   => $o->albums,      'PLUGIN_LIBRARYOVERRIDES_OVERRIDE_ALBUM_ARTIST', 'fromArtists', 'toArtist', '' ],
+		[ composer => $o->composers,   'PLUGIN_LIBRARYOVERRIDES_OVERRIDE_COMPOSER',     'fromNames',   'toName',   'PLUGIN_LIBRARYOVERRIDES_NO_COMPOSER' ],
+		[ genre    => $o->albumGenres, 'PLUGIN_LIBRARYOVERRIDES_OVERRIDE_GENRE',        'fromGenres',  'toGenre',  'PLUGIN_LIBRARYOVERRIDES_NO_GENRE' ],
+	) {
+		my ($kind, $all, $token, $fromField, $toField, $none) = @$_;
+		for my $key (keys %$all) {
+			my $v = $all->{$key};
+			my @from = @{ $v->{$fromField} || [] };
+			push @albumRows, {
+				key      => "$kind:$key",
+				title    => _show($v->{title}),
+				override => cstring($client, $token, @from || !$none ? _show(join(', ', @from)) : cstring($client, $none), _show($v->{$toField})),
+				source   => $key =~ /^ext:([^:]+)/ ? $1 : $key =~ /^mbid:/ ? 'MusicBrainz' : 'local',
+				created  => $v->{created} ? POSIX::strftime('%Y-%m-%d', localtime $v->{created}) : '',
 			};
 		}
-		sort { lc($overrides->{$a}{toArtist} // '') cmp lc($overrides->{$b}{toArtist} // '')
-			|| lc($overrides->{$a}{title} // '') cmp lc($overrides->{$b}{title} // '') }
-		keys %$overrides
-	];
+	}
+	$params->{albumOverrides} = [ sort { lc($a->{title}) cmp lc($b->{title}) || $a->{override} cmp $b->{override} } @albumRows ];
 
 	my $artists = Plugins::LibraryOverrides::Overrides->artists;
 	$params->{artistOverrides} = [
@@ -92,6 +110,21 @@ sub handler {
 		}
 		sort { lc($artists->{$a}{fromName} // '') cmp lc($artists->{$b}{fromName} // '') }
 		keys %$artists
+	];
+
+	my $genres = $o->genres;
+	$params->{genreOverrides} = [
+		map {
+			my $g = $genres->{$_};
+			{
+				key      => Digest::MD5::md5_hex($_),
+				genre    => _show($g->{fromName}),
+				override => cstring($client, $g->{type} eq 'rename' ? 'PLUGIN_LIBRARYOVERRIDES_RENAMED_TO' : 'PLUGIN_LIBRARYOVERRIDES_MERGED_INTO', _show($g->{toName})),
+				created  => $g->{created} ? POSIX::strftime('%Y-%m-%d', localtime $g->{created}) : '',
+			};
+		}
+		sort { lc($genres->{$a}{fromName} // '') cmp lc($genres->{$b}{fromName} // '') }
+		keys %$genres
 	];
 
 	$params->{ignoreSortTags} = Plugins::LibraryOverrides::Overrides->ignoreSortTags;
