@@ -11,7 +11,7 @@
   <plugins>
     <plugin name="LibraryOverrides" version="0.4.0" minTarget="8.3" maxTarget="*">
       <title lang="EN">Library Overrides</title>
-      <desc lang="EN">Override album artists, artist names and sort order in your Lyrion library, including Spotify and other online sources, without touching your tags.</desc>
+      <desc lang="EN">Override album artists, composers, genres, artist names and sort order in your Lyrion library, including Spotify and other online sources, without touching your tags.</desc>
       <creator>longshadowdev</creator>
       <link>https://github.com/longshadowdev/lyrion-library-overrides</link>
       <url>https://github.com/longshadowdev/lyrion-library-overrides/releases/download/0.4.0/LibraryOverrides-0.4.0.zip</url>

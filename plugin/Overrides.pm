@@ -1,7 +1,7 @@
 package Plugins::LibraryOverrides::Overrides;
 
-# Stored overrides: prefs key "overrides", a hash keyed by album key
-# (see Apply::albumKey):
+# Stored overrides. Album artist overrides: prefs key "albumOverrides", a hash
+# keyed by album key (see Apply::albumKey):
 #   {
 #     title       => album title (used to find local albums again)
 #     toArtist    => target artist name
@@ -22,8 +22,71 @@ use Slim::Utils::Prefs;
 
 my $prefs = preferences('plugin.libraryoverrides');
 
-# artistOverrides: hash keyed by Artists::key (see Artists.pm for the fields)
-$prefs->init({ albumOverrides => {}, artistOverrides => {}, ignoreSortTags => 0 });
+# albumOverrides:       album artist, keyed by album key (fields above)
+# composerOverrides:    album composer, keyed by album key (see Composers.pm)
+# albumGenreOverrides:  album genre, keyed by album key (see Genres.pm)
+# artistOverrides:      keyed by Artists::key (see Artists.pm for the fields)
+# genreOverrides:       keyed by Genres::key (see Genres.pm for the fields)
+$prefs->init({
+	albumOverrides      => {},
+	composerOverrides   => {},
+	albumGenreOverrides => {},
+	artistOverrides     => {},
+	genreOverrides      => {},
+	ignoreSortTags      => 0,
+});
+
+# Generic access to one of the hashes above.
+sub _all {
+	my $pref = shift;
+	return _bytes($prefs->get($pref) || {});
+}
+
+sub _get {
+	my ($pref, $key) = @_;
+	return unless defined $key;
+	return _all($pref)->{$key};
+}
+
+sub _set {
+	my ($pref, $key, $value) = @_;
+	my $all = _all($pref);
+	$all->{$key} = $value;
+	$prefs->set($pref => $all);
+	_flush();
+}
+
+sub _remove {
+	my ($pref, $key) = @_;
+	my $all = _all($pref);
+	my $removed = delete $all->{$key};
+	$prefs->set($pref => $all);
+	_flush();
+	return $removed;
+}
+
+sub composers      { _all('composerOverrides') }
+sub getComposer    { _get('composerOverrides', $_[1]) }
+sub setComposer    { _set('composerOverrides', $_[1], $_[2]) }
+sub removeComposer { _remove('composerOverrides', $_[1]) }
+
+sub albumGenres      { _all('albumGenreOverrides') }
+sub getAlbumGenre    { _get('albumGenreOverrides', $_[1]) }
+sub setAlbumGenre    { _set('albumGenreOverrides', $_[1], $_[2]) }
+sub removeAlbumGenre { _remove('albumGenreOverrides', $_[1]) }
+
+sub genres      { _all('genreOverrides') }
+sub getGenre    { _get('genreOverrides', $_[1]) }
+sub setGenre    { _set('genreOverrides', $_[1], $_[2]) }
+sub removeGenre { _remove('genreOverrides', $_[1]) }
+
+# Number of stored overrides of every kind (not counting the library-wide setting).
+sub count {
+	my $n = 0;
+	$n += scalar keys %{ $prefs->get($_) || {} }
+		for qw(albumOverrides composerOverrides albumGenreOverrides artistOverrides genreOverrides);
+	return $n;
+}
 
 # Sort artists by their shown name instead of ALBUMARTISTSORT/ARTISTSORT tags.
 sub ignoreSortTags {

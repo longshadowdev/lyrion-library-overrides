@@ -6,7 +6,7 @@ PLUGIN_LIBRARYOVERRIDES
 	EN	Library Overrides
 
 PLUGIN_LIBRARYOVERRIDES_DESC
-	EN	Override album artists, artist names and sort order in your Lyrion library, including Spotify and other online sources, without touching your tags.
+	EN	Override album artists, composers, genres, artist names and sort order in your Lyrion library, including Spotify and other online sources, without touching your tags.
 
 PLUGIN_LIBRARYOVERRIDES_MENU
 	EN	Library overrides…
@@ -80,6 +80,87 @@ PLUGIN_LIBRARYOVERRIDES_REMOVED_RENAME
 PLUGIN_LIBRARYOVERRIDES_REMOVED_MERGE
 	EN	Override removed: %s is a separate artist again. Albums it got after the merge come back after a full rescan.
 
+PLUGIN_LIBRARYOVERRIDES_NO_GENRES
+	EN	No genres found
+
+PLUGIN_LIBRARYOVERRIDES_NO_COMPOSER
+	EN	no composer
+
+PLUGIN_LIBRARYOVERRIDES_NO_GENRE
+	EN	no genre
+
+PLUGIN_LIBRARYOVERRIDES_COMPOSER_TO
+	EN	Composer → %s
+
+PLUGIN_LIBRARYOVERRIDES_COMPOSER_SEARCH
+	EN	Composer → … (search or type a name)
+
+PLUGIN_LIBRARYOVERRIDES_NEW_COMPOSER
+	EN	New composer "%s"
+
+PLUGIN_LIBRARYOVERRIDES_CONFIRM_COMPOSER
+	EN	Set composer of "%s" to %s
+
+PLUGIN_LIBRARYOVERRIDES_ADDED_COMPOSER
+	EN	Override added: every track of "%s" now has composer %s.
+
+PLUGIN_LIBRARYOVERRIDES_ALREADY_COMPOSER
+	EN	"%s" already has composer %s.
+
+PLUGIN_LIBRARYOVERRIDES_REMOVE_COMPOSER
+	EN	Remove override: composer (back to %s)
+
+PLUGIN_LIBRARYOVERRIDES_REMOVED_COMPOSER
+	EN	Override removed: "%s" has composer %s again.
+
+PLUGIN_LIBRARYOVERRIDES_GENRE_TO
+	EN	Genre → %s
+
+PLUGIN_LIBRARYOVERRIDES_GENRE_SEARCH
+	EN	Genre → … (search or type a genre)
+
+PLUGIN_LIBRARYOVERRIDES_GENRE_TRACKS
+	EN	%s (%s tracks)
+
+PLUGIN_LIBRARYOVERRIDES_NEW_GENRE
+	EN	New genre "%s"
+
+PLUGIN_LIBRARYOVERRIDES_CONFIRM_GENRE
+	EN	Set genre of "%s" to %s
+
+PLUGIN_LIBRARYOVERRIDES_ADDED_GENRE
+	EN	Override added: every track of "%s" now has genre %s.
+
+PLUGIN_LIBRARYOVERRIDES_ALREADY_GENRE
+	EN	"%s" already has genre %s.
+
+PLUGIN_LIBRARYOVERRIDES_REMOVE_GENRE
+	EN	Remove override: genre (back to %s)
+
+PLUGIN_LIBRARYOVERRIDES_REMOVED_GENRE
+	EN	Override removed: "%s" has genre %s again.
+
+PLUGIN_LIBRARYOVERRIDES_GENRE_MERGE_SEARCH
+	EN	Merge into … (search for a genre)
+
+PLUGIN_LIBRARYOVERRIDES_CONFIRM_GENRE_MERGE
+	EN	Merge genre %s into %s (%s tracks)
+
+PLUGIN_LIBRARYOVERRIDES_ADDED_GENRE_RENAME
+	EN	Override added: genre "%s" is now called "%s".
+
+PLUGIN_LIBRARYOVERRIDES_ADDED_GENRE_MERGE
+	EN	Override added: genre %s is merged into %s (%s tracks).
+
+PLUGIN_LIBRARYOVERRIDES_REMOVE_GENRE_MERGE
+	EN	Remove override: %s merged into this genre
+
+PLUGIN_LIBRARYOVERRIDES_REMOVED_GENRE_RENAME
+	EN	Override removed: genre "%2$s" is called "%1$s" again.
+
+PLUGIN_LIBRARYOVERRIDES_REMOVED_GENRE_MERGE
+	EN	Override removed: %s is a separate genre again.
+
 PLUGIN_LIBRARYOVERRIDES_WHY
 	EN	Why overrides
 
@@ -95,14 +176,17 @@ PLUGIN_LIBRARYOVERRIDES_WHY_SORT
 PLUGIN_LIBRARYOVERRIDES_WHY_ONLINE
 	EN	Online services: you can't edit the tags of albums from Spotify (Spotty) and other services in your library.
 
+PLUGIN_LIBRARYOVERRIDES_WHY_CREDITS
+	EN	Composers and genres: online albums come with whatever composer and genre the service gives them, often none, and near-duplicates such as "Hip-Hop" and "Hip Hop" split one genre in two.
+
 PLUGIN_LIBRARYOVERRIDES_WHY_HOW
-	EN	Overrides are stored by this plugin, applied to the library after every scan (including "Clear library and rescan everything" and online library refreshes), and never change your files. Add them from an album's or artist's menu ("More" in Material): Library overrides…
+	EN	Overrides are stored by this plugin, applied to the library after every scan (including "Clear library and rescan everything" and online library refreshes), and never change your files. Add them from an album's, artist's or genre's menu ("More" in Material): Library overrides…
 
 PLUGIN_LIBRARYOVERRIDES_ALBUMS
 	EN	Album overrides
 
 PLUGIN_LIBRARYOVERRIDES_ALBUMS_DESC
-	EN	Albums whose album artist you changed. Tick Remove and save to put an album back.
+	EN	Albums whose album artist, composer or genre you changed. Tick Remove and save to put it back.
 
 PLUGIN_LIBRARYOVERRIDES_ALBUMS_NONE
 	EN	No album overrides yet. Open an album's menu and choose "Library overrides…".
@@ -110,11 +194,14 @@ PLUGIN_LIBRARYOVERRIDES_ALBUMS_NONE
 PLUGIN_LIBRARYOVERRIDES_ALBUM
 	EN	Album
 
-PLUGIN_LIBRARYOVERRIDES_FROM
-	EN	Original album artist
+PLUGIN_LIBRARYOVERRIDES_OVERRIDE_ALBUM_ARTIST
+	EN	Album artist: %s → %s
 
-PLUGIN_LIBRARYOVERRIDES_TO
-	EN	Album artist now
+PLUGIN_LIBRARYOVERRIDES_OVERRIDE_COMPOSER
+	EN	Composer: %s → %s
+
+PLUGIN_LIBRARYOVERRIDES_OVERRIDE_GENRE
+	EN	Genre: %s → %s
 
 PLUGIN_LIBRARYOVERRIDES_SOURCE
 	EN	Source
@@ -145,6 +232,18 @@ PLUGIN_LIBRARYOVERRIDES_RENAMED_TO
 
 PLUGIN_LIBRARYOVERRIDES_MERGED_INTO
 	EN	Merged into %s
+
+PLUGIN_LIBRARYOVERRIDES_GENRES
+	EN	Genre overrides
+
+PLUGIN_LIBRARYOVERRIDES_GENRES_DESC
+	EN	Genres you renamed or merged into another genre, including tracks that get the old genre later. Tick Remove and save to undo one.
+
+PLUGIN_LIBRARYOVERRIDES_GENRES_NONE
+	EN	No genre overrides yet. Open a genre's menu and choose "Library overrides…".
+
+PLUGIN_LIBRARYOVERRIDES_GENRE
+	EN	Genre
 
 PLUGIN_LIBRARYOVERRIDES_LIBRARY
 	EN	Library-wide overrides

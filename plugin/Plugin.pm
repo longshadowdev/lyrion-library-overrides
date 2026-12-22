@@ -24,6 +24,8 @@ use Slim::Utils::Strings qw(cstring);
 
 use Plugins::LibraryOverrides::Apply;
 use Plugins::LibraryOverrides::Artists;
+use Plugins::LibraryOverrides::Composers;
+use Plugins::LibraryOverrides::Genres;
 use Plugins::LibraryOverrides::Overrides;
 
 my $log = Slim::Utils::Log->addLogCategory({
@@ -51,6 +53,14 @@ sub initPlugin {
 		after => 'top',
 		func  => \&artistInfoMenu,
 	) );
+
+	Slim::Menu::GenreInfo->registerInfoProvider( libraryoverrides => (
+		after => 'top',
+		func  => \&genreInfoMenu,
+	) );
+
+	# The genre menu for apps (Material etc.), see genreInfoMenu
+	Slim::Control::Request::addDispatch( ['libraryoverrides', 'items', '_index', '_quantity'], [0, 1, 1, \&cliItems] );
 
 	# In-process rescans (auto-rescan, "rescan album") don't run post-scan
 	# importers, so re-apply here too. After a full scan the importer has
@@ -99,6 +109,8 @@ sub albumInfoMenu {
 		url         => \&searchArtists,
 		passthrough => [{ album_id => $albumId }],
 	};
+
+	push @items, _composerItems($client, $albumId, $key), _albumGenreItems($client, $albumId, $key);
 
 	return {
 		name  => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_MENU'),
@@ -504,36 +516,630 @@ sub _libraryChanged {
 	Slim::Control::Request::notifyFromArray(undef, ['rescan', 'libraryoverrides']);
 }
 
+# Composer items of an album's "Library overrides…" menu.
+sub _composerItems {
+	my ($client, $albumId, $key) = @_;
+	my @items;
+
+	if (my $o = Plugins::LibraryOverrides::Overrides->getComposer($key)) {
+		push @items, {
+			name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_REMOVE_COMPOSER', _list($client, $o->{fromNames}, 'PLUGIN_LIBRARYOVERRIDES_NO_COMPOSER')),
+			type        => 'link',
+			url         => \&removeComposerOverrideItem,
+			passthrough => [{ key => $key }],
+		};
+	}
+
+	my %current = map { $_ => 1 } Plugins::LibraryOverrides::Composers->ids($albumId);
+	for my $suggestion ( _similarArtists(\%current, 2) ) {
+		push @items, {
+			name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_COMPOSER_TO', _show($suggestion->{name})),
+			type        => 'link',
+			url         => \&confirmComposer,
+			passthrough => [{ album_id => $albumId, contributor_id => $suggestion->{id} }],
+		};
+	}
+
+	push @items, {
+		name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_COMPOSER_SEARCH'),
+		type        => 'search',
+		url         => \&searchComposers,
+		passthrough => [{ album_id => $albumId }],
+	};
+
+	return @items;
+}
+
+# Genre items of an album's "Library overrides…" menu.
+sub _albumGenreItems {
+	my ($client, $albumId, $key) = @_;
+	my @items;
+
+	if (my $o = Plugins::LibraryOverrides::Overrides->getAlbumGenre($key)) {
+		push @items, {
+			name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_REMOVE_GENRE', _list($client, $o->{fromGenres}, 'PLUGIN_LIBRARYOVERRIDES_NO_GENRE')),
+			type        => 'link',
+			url         => \&removeAlbumGenreOverrideItem,
+			passthrough => [{ key => $key }],
+		};
+	}
+
+	for my $suggestion ( _similarGenres(Plugins::LibraryOverrides::Genres->albumGenreIds($albumId)) ) {
+		push @items, {
+			name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_GENRE_TO', _show($suggestion->{name})),
+			type        => 'link',
+			url         => \&confirmAlbumGenre,
+			passthrough => [{ album_id => $albumId, genre_id => $suggestion->{id} }],
+		};
+	}
+
+	push @items, {
+		name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_GENRE_SEARCH'),
+		type        => 'search',
+		url         => \&searchGenres,
+		passthrough => [{ album_id => $albumId }],
+	};
+
+	return @items;
+}
+
+# The search term as UTF-8 bytes, and as LMS's namesearch form.
+sub _searchTerm {
+	my $term   = _input(shift);
+	my $chars  = $term;
+	utf8::decode($chars);
+	my $search = Slim::Utils::Text::ignoreCase($chars, 1);
+	utf8::encode($search) if utf8::is_utf8($search);
+	return ($term, $search);
+}
+
+sub searchComposers {
+	my ( $client, $cb, $args, $pt ) = @_;
+
+	my ($term, $search) = _searchTerm($args->{search});
+
+	# Anyone credited on a track: a composer may so far only be listed as an artist
+	my $rows = length $search ? Slim::Schema->dbh->selectall_arrayref(q{
+		SELECT c.id, c.name, c.namesearch
+		FROM contributors c
+		WHERE c.namesearch LIKE ? AND EXISTS (SELECT 1 FROM contributor_track ct WHERE ct.contributor = c.id)
+		ORDER BY c.namesort
+		LIMIT ?
+	}, undef, '%' . $search . '%', MAX_RESULTS) : [];
+
+	my @items = map { {
+		name        => _show($_->[1]),
+		type        => 'link',
+		url         => \&confirmComposer,
+		passthrough => [{ album_id => $pt->{album_id}, contributor_id => $_->[0] }],
+	} } @$rows;
+
+	if (length $term && !grep { $_->[2] eq $search } @$rows) {
+		push @items, {
+			name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_NEW_COMPOSER', _show($term)),
+			type        => 'link',
+			url         => \&confirmComposer,
+			passthrough => [{ album_id => $pt->{album_id}, new_name => $term }],
+		};
+	}
+
+	@items = ({ name => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_NO_RESULTS'), type => 'text' }) unless @items;
+
+	$cb->({ items => \@items });
+}
+
+sub confirmComposer {
+	my ( $client, $cb, $args, $pt ) = @_;
+
+	my ($title) = Slim::Schema->dbh->selectrow_array('SELECT title FROM albums WHERE id = ?', undef, $pt->{album_id});
+	my $to = $pt->{contributor_id} ? Plugins::LibraryOverrides::Apply->contributorName($pt->{contributor_id}) : $pt->{new_name};
+
+	$cb->({ items => [{
+		name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_CONFIRM_COMPOSER', _show($title), _show($to)),
+		type        => 'link',
+		url         => \&doComposer,
+		passthrough => [$pt],
+		nextWindow  => 'refresh',
+	}] });
+}
+
+sub doComposer {
+	my ( $client, $cb, $args, $pt ) = @_;
+	_result($cb, $client, "Setting composer of album $pt->{album_id}",
+		sub { __PACKAGE__->setComposer($pt->{album_id}, $pt->{contributor_id}, $pt->{new_name}, $client) });
+}
+
+sub removeComposerOverrideItem {
+	my ( $client, $cb, $args, $pt ) = @_;
+	_result($cb, $client, "Removing composer override $pt->{key}", sub { __PACKAGE__->removeComposerOverride($pt->{key}, $client) });
+}
+
+# Run an action and show its message (or the error) as the only item.
+sub _result {
+	my ($cb, $client, $what, $action) = @_;
+
+	my $message = eval { $action->() };
+	if ($@) {
+		$log->error("$what failed: $@");
+		$message = cstring($client, 'PLUGIN_LIBRARYOVERRIDES_FAILED', $@);
+	}
+
+	$cb->({ items => [{ name => $message, type => 'text' }] });
+}
+
+# Give every track of an album exactly one composer: contributor $toId, or a
+# new or existing one called $newName. Stores the override and applies it.
+sub setComposer {
+	my ( $class, $albumId, $toId, $newName, $client ) = @_;
+
+	my $apply     = 'Plugins::LibraryOverrides::Apply';
+	my $composers = 'Plugins::LibraryOverrides::Composers';
+	my ($key, $title) = $apply->albumKey($albumId) or die "unknown album $albumId\n";
+	$toId ||= $apply->contributorId($newName);
+	my $toName = $toId ? $apply->contributorName($toId) : $newName;
+	die "no composer given\n" unless defined $toName && length $toName;
+
+	my $existing = Plugins::LibraryOverrides::Overrides->getComposer($key);
+
+	# Going back to the original composer is an undo
+	if ($existing && @{ $existing->{fromNames} || [] } == 1 && $existing->{fromNames}[0] eq $toName) {
+		return $class->removeComposerOverride($key, $client);
+	}
+
+	return cstring($client, 'PLUGIN_LIBRARYOVERRIDES_ALREADY_COMPOSER', _show($title), _show($toName))
+		if $toId && $composers->isExactly($albumId, $toId);
+
+	$toId ||= $apply->contributorId($toName, undef, 1);
+
+	Plugins::LibraryOverrides::Overrides->setComposer($key, {
+		title     => $title,
+		toName    => $toName,
+		toMbid    => $apply->contributorMbid($toId),
+		fromNames => $existing ? $existing->{fromNames} : [ $composers->names($albumId) ],
+		undo      => $existing ? $existing->{undo}      : $composers->snapshot($albumId),
+		created   => $existing ? $existing->{created}   : time(),
+	});
+
+	$composers->apply($_, $toId) for $apply->findAlbums($key, $title);
+	_libraryChanged();
+
+	main::INFOLOG && $log->is_info && $log->info("Set composer of '$title' ($key) to '$toName'");
+
+	return cstring($client, 'PLUGIN_LIBRARYOVERRIDES_ADDED_COMPOSER', _show($title), _show($toName));
+}
+
+sub removeComposerOverride {
+	my ( $class, $key, $client ) = @_;
+
+	my $o = Plugins::LibraryOverrides::Overrides->removeComposer($key)
+		or return cstring($client, 'PLUGIN_LIBRARYOVERRIDES_NO_OVERRIDE');
+
+	my $apply = 'Plugins::LibraryOverrides::Apply';
+	Plugins::LibraryOverrides::Composers->restore($_, $o->{undo}) for $apply->findAlbums($key, $o->{title});
+	# An original composer that has since been renamed or merged follows its override
+	Plugins::LibraryOverrides::Artists->applyOverride($_) for values %{ Plugins::LibraryOverrides::Overrides->artists };
+	_libraryChanged();
+
+	main::INFOLOG && $log->is_info && $log->info("Removed composer override for '$o->{title}' ($key)");
+
+	return cstring($client, 'PLUGIN_LIBRARYOVERRIDES_REMOVED_COMPOSER', _show($o->{title}),
+		_list($client, $o->{fromNames}, 'PLUGIN_LIBRARYOVERRIDES_NO_COMPOSER'));
+}
+
+# Genres matching the search, for an album (set its genre) or a genre (merge it).
+sub searchGenres {
+	my ( $client, $cb, $args, $pt ) = @_;
+
+	my ($term, $search) = _searchTerm($args->{search});
+	my $from = $pt->{from_genre_id} || 0;
+
+	my $rows = length $search ? Slim::Schema->dbh->selectall_arrayref(q{
+		SELECT g.id, g.name, g.namesearch, COUNT(gt.track)
+		FROM genres g
+		JOIN genre_track gt ON gt.genre = g.id
+		WHERE g.namesearch LIKE ? AND g.id != ?
+		GROUP BY g.id
+		ORDER BY g.namesort
+		LIMIT ?
+	}, undef, '%' . $search . '%', $from, MAX_RESULTS) : [];
+
+	my @items = map { {
+		name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_GENRE_TRACKS', _show($_->[1]), $_->[3]),
+		type        => 'link',
+		url         => $from ? \&confirmGenreMerge : \&confirmAlbumGenre,
+		passthrough => [ $from
+			? { from_genre_id => $from, genre_id => $_->[0] }
+			: { album_id => $pt->{album_id}, genre_id => $_->[0] } ],
+	} } @$rows;
+
+	if (!$from && length $term && !grep { $_->[2] eq $search } @$rows) {
+		push @items, {
+			name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_NEW_GENRE', _show($term)),
+			type        => 'link',
+			url         => \&confirmAlbumGenre,
+			passthrough => [{ album_id => $pt->{album_id}, new_name => $term }],
+		};
+	}
+
+	@items = ({ name => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_NO_GENRES'), type => 'text' }) unless @items;
+
+	$cb->({ items => \@items });
+}
+
+sub confirmAlbumGenre {
+	my ( $client, $cb, $args, $pt ) = @_;
+
+	my ($title) = Slim::Schema->dbh->selectrow_array('SELECT title FROM albums WHERE id = ?', undef, $pt->{album_id});
+	my $to = $pt->{genre_id} ? Plugins::LibraryOverrides::Genres->name($pt->{genre_id}) : $pt->{new_name};
+
+	$cb->({ items => [{
+		name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_CONFIRM_GENRE', _show($title), _show($to)),
+		type        => 'link',
+		url         => \&doAlbumGenre,
+		passthrough => [$pt],
+		nextWindow  => 'refresh',
+	}] });
+}
+
+sub doAlbumGenre {
+	my ( $client, $cb, $args, $pt ) = @_;
+	_result($cb, $client, "Setting genre of album $pt->{album_id}",
+		sub { __PACKAGE__->setAlbumGenre($pt->{album_id}, $pt->{genre_id}, $pt->{new_name}, $client) });
+}
+
+sub removeAlbumGenreOverrideItem {
+	my ( $client, $cb, $args, $pt ) = @_;
+	_result($cb, $client, "Removing genre override $pt->{key}", sub { __PACKAGE__->removeAlbumGenreOverride($pt->{key}, $client) });
+}
+
+# Give every track of an album exactly one genre: genre $genreId, or a new or
+# existing one called $newName. Stores the override and applies it.
+sub setAlbumGenre {
+	my ( $class, $albumId, $genreId, $newName, $client ) = @_;
+
+	my $apply  = 'Plugins::LibraryOverrides::Apply';
+	my $genres = 'Plugins::LibraryOverrides::Genres';
+	my ($key, $title) = $apply->albumKey($albumId) or die "unknown album $albumId\n";
+	$genreId ||= $genres->genreId($newName);
+	my $toGenre = $genreId ? $genres->name($genreId) : $newName;
+	die "no genre given\n" unless defined $toGenre && length $toGenre;
+
+	my $existing = Plugins::LibraryOverrides::Overrides->getAlbumGenre($key);
+
+	if ($existing && @{ $existing->{fromGenres} || [] } == 1 && $existing->{fromGenres}[0] eq $toGenre) {
+		return $class->removeAlbumGenreOverride($key, $client);
+	}
+
+	return cstring($client, 'PLUGIN_LIBRARYOVERRIDES_ALREADY_GENRE', _show($title), _show($toGenre))
+		if $genreId && $genres->isExactly($albumId, $genreId);
+
+	my $undo = $existing ? $existing->{undo} : $genres->snapshotAlbum($albumId);
+	my $from = $existing ? $existing->{fromGenres} : [ $genres->albumGenreNames($albumId) ];
+	$genreId ||= $genres->genreId($toGenre, 1);
+
+	Plugins::LibraryOverrides::Overrides->setAlbumGenre($key, {
+		title      => $title,
+		toGenre    => $toGenre,
+		fromGenres => $from,
+		undo       => $undo,
+		created    => $existing ? $existing->{created} : time(),
+	});
+
+	$genres->setAlbumGenre($_, $genreId) for $apply->findAlbums($key, $title);
+	_libraryChanged();
+
+	main::INFOLOG && $log->is_info && $log->info("Set genre of '$title' ($key) to '$toGenre'");
+
+	return cstring($client, 'PLUGIN_LIBRARYOVERRIDES_ADDED_GENRE', _show($title), _show($toGenre));
+}
+
+sub removeAlbumGenreOverride {
+	my ( $class, $key, $client ) = @_;
+
+	my $o = Plugins::LibraryOverrides::Overrides->removeAlbumGenre($key)
+		or return cstring($client, 'PLUGIN_LIBRARYOVERRIDES_NO_OVERRIDE');
+
+	my $apply = 'Plugins::LibraryOverrides::Apply';
+	Plugins::LibraryOverrides::Genres->restoreAlbum($_, $o->{undo}) for $apply->findAlbums($key, $o->{title});
+	# An original genre that has since been renamed or merged follows its override
+	Plugins::LibraryOverrides::Genres->applyOverride($_) for values %{ Plugins::LibraryOverrides::Overrides->genres };
+	_libraryChanged();
+
+	main::INFOLOG && $log->is_info && $log->info("Removed genre override for '$o->{title}' ($key)");
+
+	return cstring($client, 'PLUGIN_LIBRARYOVERRIDES_REMOVED_GENRE', _show($o->{title}),
+		_list($client, $o->{fromGenres}, 'PLUGIN_LIBRARYOVERRIDES_NO_GENRE'));
+}
+
+sub genreInfoMenu {
+	my ( $client, $url, $genre ) = @_;
+
+	return unless $genre && $genre->id;
+
+	my $id   = $genre->id;
+	my $name = Plugins::LibraryOverrides::Genres->name($id);
+	return unless defined $name;
+
+	my $rules = Plugins::LibraryOverrides::Overrides->genres;
+	my @items;
+
+	for my $key (sort { lc($rules->{$a}{fromName}) cmp lc($rules->{$b}{fromName}) } grep { $rules->{$_}{toName} eq $name } keys %$rules) {
+		my $rule = $rules->{$key};
+		push @items, {
+			name        => cstring($client, $rule->{type} eq 'rename' ? 'PLUGIN_LIBRARYOVERRIDES_REMOVE_RENAME' : 'PLUGIN_LIBRARYOVERRIDES_REMOVE_GENRE_MERGE', _show($rule->{fromName})),
+			type        => 'link',
+			url         => \&removeGenreOverrideItem,
+			passthrough => [{ key => $key }],
+		};
+	}
+
+	push @items, {
+		name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_RENAME'),
+		type        => 'search',
+		url         => \&confirmGenreRename,
+		passthrough => [{ from_genre_id => $id }],
+	};
+
+	for my $suggestion ( _similarGenres($id) ) {
+		push @items, {
+			name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_MERGE_TO', _show($suggestion->{name})),
+			type        => 'link',
+			url         => \&confirmGenreMerge,
+			passthrough => [{ from_genre_id => $id, genre_id => $suggestion->{id} }],
+		};
+	}
+
+	push @items, {
+		name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_GENRE_MERGE_SEARCH'),
+		type        => 'search',
+		url         => \&searchGenres,
+		passthrough => [{ from_genre_id => $id }],
+	};
+
+	return {
+		name  => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_MENU'),
+		type  => 'link',
+		items => \@items,
+		# Apps follow a submenu with "genreinfo items item_id:…" and no
+		# genre_id, which LMS's genreinfo refuses (unlike artistinfo and
+		# albuminfo, it keeps no per-connection copy of the menu). So send them
+		# to our own query instead.
+		jive  => { actions => { go => {
+			cmd    => ['libraryoverrides', 'items'],
+			params => { genre_id => $id, menu => 1 },
+		} } },
+	};
+}
+
+# "libraryoverrides items genre_id:<id>": a genre's "Library overrides…" menu,
+# for apps. Follow-up requests (item_id:…) use the copy kept per connection.
+my %cachedFeed;
+sub cliItems {
+	my $request = shift;
+
+	my $genreId = $request->getParam('genre_id');
+	my $conn    = $request->connectionID || '';
+	my $feed;
+
+	if ($genreId) {
+		my $genre = Slim::Schema->find( Genre => $genreId ) or do {
+			$request->setStatusBadParams();
+			return;
+		};
+		$feed = genreInfoMenu($request->client, $genre->url, $genre);
+		$feed->{type} = 'opml';
+		$cachedFeed{$conn} = $feed;
+	}
+	else {
+		$feed = $cachedFeed{$conn};
+	}
+
+	if (!$feed) {
+		$request->setStatusBadParams();
+		return;
+	}
+
+	Slim::Control::XMLBrowser::cliQuery('libraryoverrides', $feed, $request);
+}
+
+sub confirmGenreRename {
+	my ( $client, $cb, $args, $pt ) = @_;
+
+	my $genres = 'Plugins::LibraryOverrides::Genres';
+	my $new = _input($args->{search});
+	my $old = $genres->name($pt->{from_genre_id});
+
+	if (!length $new || !defined $old || $new eq $old) {
+		$cb->({ items => [{ name => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_SAME_NAME'), type => 'text' }] });
+		return;
+	}
+
+	# Renaming to an existing genre's name merges into it
+	if (my $existing = $genres->genreId($new, 0, $pt->{from_genre_id})) {
+		return confirmGenreMerge($client, $cb, $args, { from_genre_id => $pt->{from_genre_id}, genre_id => $existing });
+	}
+
+	$cb->({ items => [{
+		name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_CONFIRM_RENAME', _show($old), _show($new)),
+		type        => 'link',
+		url         => \&doGenreOverride,
+		passthrough => [{ from_genre_id => $pt->{from_genre_id}, new_name => $new }],
+		nextWindow  => 'refresh',
+	}] });
+}
+
+sub confirmGenreMerge {
+	my ( $client, $cb, $args, $pt ) = @_;
+
+	my $genres = 'Plugins::LibraryOverrides::Genres';
+
+	$cb->({ items => [{
+		name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_CONFIRM_GENRE_MERGE',
+			_show($genres->name($pt->{from_genre_id})), _show($genres->name($pt->{genre_id})), $genres->trackCount($pt->{from_genre_id})),
+		type        => 'link',
+		url         => \&doGenreOverride,
+		passthrough => [$pt],
+		nextWindow  => 'refresh',
+	}] });
+}
+
+sub doGenreOverride {
+	my ( $client, $cb, $args, $pt ) = @_;
+	_result($cb, $client, "Renaming or merging genre $pt->{from_genre_id}", sub {
+		defined $pt->{new_name}
+			? __PACKAGE__->renameGenre($pt->{from_genre_id}, $pt->{new_name}, $client)
+			: __PACKAGE__->mergeGenre($pt->{from_genre_id}, $pt->{genre_id}, $client)
+	});
+}
+
+sub removeGenreOverrideItem {
+	my ( $client, $cb, $args, $pt ) = @_;
+	_result($cb, $client, "Removing genre override $pt->{key}", sub { __PACKAGE__->removeGenreOverride($pt->{key}, $client) });
+}
+
+# Rename a genre. A name another genre already has (ignoring case) merges into it.
+sub renameGenre {
+	my ( $class, $id, $newName, $client ) = @_;
+
+	my $existing = Plugins::LibraryOverrides::Genres->genreId($newName, 0, $id);
+	return $class->mergeGenre($id, $existing, $client) if $existing;
+
+	return $class->_addGenreOverride($id, $newName, undef, $client);
+}
+
+sub mergeGenre {
+	my ( $class, $id, $toId, $client ) = @_;
+
+	my $toName = Plugins::LibraryOverrides::Genres->name($toId) // die "unknown genre $toId\n";
+	die "can't merge a genre into itself\n" if $id == $toId;
+
+	return $class->_addGenreOverride($id, $toName, $toId, $client);
+}
+
+sub _addGenreOverride {
+	my ( $class, $id, $toName, $toId, $client ) = @_;
+
+	my $genres   = 'Plugins::LibraryOverrides::Genres';
+	my $fromName = $genres->name($id) // die "unknown genre $id\n";
+
+	# Renaming or merging back to where a genre came from is an undo
+	my $rules = Plugins::LibraryOverrides::Overrides->genres;
+	my $back  = $genres->key($toName);
+	if ($rules->{$back} && $rules->{$back}{toName} eq $fromName) {
+		return $class->removeGenreOverride($back, $client);
+	}
+
+	my $tracks = $genres->trackCount($id);
+	my $rule = {
+		fromName => $fromName,
+		toName   => $toName,
+		type     => $toId ? 'merge' : 'rename',
+		created  => time(),
+		undo     => $genres->snapshot($id, $toId),
+	};
+
+	Plugins::LibraryOverrides::Overrides->setGenre($genres->key($fromName), $rule);
+	$genres->applyOverride($rule);
+	_libraryChanged();
+
+	main::INFOLOG && $log->is_info && $log->info("Added genre override: $rule->{type} '$fromName' -> '$toName'");
+
+	return $toId
+		? cstring($client, 'PLUGIN_LIBRARYOVERRIDES_ADDED_GENRE_MERGE', _show($fromName), _show($toName), $tracks)
+		: cstring($client, 'PLUGIN_LIBRARYOVERRIDES_ADDED_GENRE_RENAME', _show($fromName), _show($toName));
+}
+
+sub removeGenreOverride {
+	my ( $class, $key, $client ) = @_;
+
+	my $rule = Plugins::LibraryOverrides::Overrides->removeGenre($key)
+		or return cstring($client, 'PLUGIN_LIBRARYOVERRIDES_NO_OVERRIDE');
+
+	Plugins::LibraryOverrides::Genres->undo($rule);
+	# Album genre overrides still win over the restored genre
+	Plugins::LibraryOverrides::Apply->applyAlbumGenres(Plugins::LibraryOverrides::Overrides->genres);
+	_libraryChanged();
+
+	main::INFOLOG && $log->is_info && $log->info("Removed genre override: $rule->{type} '$rule->{fromName}' -> '$rule->{toName}'");
+
+	return cstring($client, $rule->{type} eq 'rename' ? 'PLUGIN_LIBRARYOVERRIDES_REMOVED_GENRE_RENAME' : 'PLUGIN_LIBRARYOVERRIDES_REMOVED_GENRE_MERGE',
+		_show($rule->{fromName}), _show($rule->{toName}));
+}
+
+# "A, B" for display, or the $none string for an empty list.
+sub _list {
+	my ($client, $names, $none) = @_;
+	my @names = @{ $names || [] };
+	return @names ? _show(join(', ', @names)) : cstring($client, $none);
+}
+
+# Genres whose names differ from one of @ids only by case, accents,
+# punctuation, spacing or "&" vs "and", e.g. "Hip-Hop" / "Hip Hop".
+sub _similarGenres {
+	my @ids = @_;
+
+	my $dbh = Slim::Schema->dbh;
+	my %current = map { $_ => 1 } @ids;
+	my %wanted;
+
+	for my $id (@ids) {
+		my ($name) = $dbh->selectrow_array('SELECT name FROM genres WHERE id = ?', undef, $id);
+		my $k = _genreKey($name);
+		$wanted{$k} = 1 if length $k;
+	}
+	return unless %wanted;
+
+	my $rows = $dbh->selectall_arrayref('SELECT g.id, g.name, g.name FROM genres g WHERE EXISTS (SELECT 1 FROM genre_track gt WHERE gt.genre = g.id)');
+
+	return map { { id => $_->[0], name => $_->[1] } }
+		sort { lc($a->[1]) cmp lc($b->[1]) }
+		grep { !$current{$_->[0]} && $wanted{ _genreKey($_->[2]) } } @$rows;
+}
+
+# From the name: LMS's namesearch drops "&".
+sub _genreKey {
+	my $s = shift // '';
+	utf8::decode($s);
+	$s =~ s/&/ and /g;
+	$s = uc(Slim::Utils::Text::ignoreCase($s, 1));
+	$s =~ s/[^A-Z0-9]//g;
+	return $s;
+}
+
 # Artists whose names differ from the album's artist only by case, accents,
 # punctuation, spacing, a leading "The" or "&" vs "and". These are the usual
 # duplicates, e.g. "The Beatles" / "Beatles" or "AC/DC" / "ACDC".
 sub _similarArtists {
-	my ($current) = @_;
+	my ($current, @roles) = @_;
+	@roles = (1, 5) unless @roles;
 
 	my $dbh = Slim::Schema->dbh;
 	my %wanted;
 
 	for my $id (keys %$current) {
-		my ($search) = $dbh->selectrow_array('SELECT namesearch FROM contributors WHERE id = ?', undef, $id);
+		my ($search) = $dbh->selectrow_array('SELECT name FROM contributors WHERE id = ?', undef, $id);
 		my $k = _nameKey($search);
 		$wanted{$k} = 1 if length $k;
 	}
 	return unless %wanted;
 
-	my $rows = $dbh->selectall_arrayref(q{
-		SELECT DISTINCT c.id, c.name, c.namesearch
-		FROM contributors c
-		JOIN contributor_album ca ON ca.contributor = c.id AND ca.role IN (1, 5)
-	});
+	my $rows = $dbh->selectall_arrayref(
+		'SELECT DISTINCT c.id, c.name, c.name
+		 FROM contributors c
+		 JOIN contributor_album ca ON ca.contributor = c.id AND ca.role IN (' . join(',', map { int } @roles) . ')'
+	);
 
 	return map { { id => $_->[0], name => $_->[1] } }
 		sort { lc($a->[1]) cmp lc($b->[1]) }
 		grep { !$current->{$_->[0]} && $wanted{ _nameKey($_->[2]) } } @$rows;
 }
 
+# From the name: LMS's namesearch drops "&".
 sub _nameKey {
-	my $s = uc(shift // '');
-	$s =~ s/&/ AND /g;
+	my $s = shift // '';
+	utf8::decode($s);
+	$s =~ s/&/ and /g;
+	$s = uc(Slim::Utils::Text::ignoreCase($s, 1));
 	$s =~ s/[^A-Z0-9 ]//g;
 	$s =~ s/^\s*THE\s+//;
 	$s =~ s/\s+//g;

@@ -347,8 +347,9 @@ sub restore {
 	return 1;
 }
 
-# Apply every stored override to the current database. Returns the number of
-# albums changed. Missing albums are skipped: they may come back later.
+# Apply every stored override to the current database, in this order: artist,
+# genre, album artist, composer, album genre, library-wide. Returns the number
+# of changes. Missing albums are skipped: they may come back later.
 sub applyAll {
 	my ($class, $overrides, $progress) = @_;
 
@@ -360,6 +361,13 @@ sub applyAll {
 	my $rules   = Plugins::LibraryOverrides::Overrides->artists;
 	for my $rule (sort { ($a->{created} || 0) <=> ($b->{created} || 0) } values %$rules) {
 		$changed += $artists->applyOverride($rule);
+	}
+
+	# Then genre overrides, so album genres below land on the final name
+	require Plugins::LibraryOverrides::Genres;
+	my $genreRules = Plugins::LibraryOverrides::Overrides->genres;
+	for my $rule (sort { ($a->{created} || 0) <=> ($b->{created} || 0) } values %$genreRules) {
+		$changed += Plugins::LibraryOverrides::Genres->applyOverride($rule);
 	}
 
 	for my $key (sort keys %$overrides) {
@@ -384,7 +392,61 @@ sub applyAll {
 		$changed += $class->hideIfEmpty(@originalIds);
 	}
 
+	$changed += $class->applyComposers($rules, $progress);
+	$changed += $class->applyAlbumGenres($genreRules, $progress);
+
 	$changed += $class->resetSortNames if Plugins::LibraryOverrides::Overrides->ignoreSortTags;
+
+	return $changed;
+}
+
+# Composer overrides. $rules are the artist overrides: the composer may have
+# been renamed or merged since. Returns the number of albums changed.
+sub applyComposers {
+	my ($class, $rules, $progress) = @_;
+
+	require Plugins::LibraryOverrides::Composers;
+	my $artists   = 'Plugins::LibraryOverrides::Artists';
+	my $overrides = Plugins::LibraryOverrides::Overrides->composers;
+	my $changed   = 0;
+
+	for my $key (sort keys %$overrides) {
+		my $o = $overrides->{$key};
+		$progress->update($o->{title}) if $progress;
+
+		my @albums = $class->findAlbums($key, $o->{title}) or next;
+		my $toName = $artists->resolveName($o->{toName}, $rules);
+		my $toId   = $class->contributorId($toName, $toName eq $o->{toName} ? $o->{toMbid} : undef, 1) or next;
+
+		for my $albumId (@albums) {
+			$changed += Plugins::LibraryOverrides::Composers->apply($albumId, $toId);
+		}
+	}
+
+	return $changed;
+}
+
+# Album genre overrides. $genreRules are the genre overrides: the genre may
+# have been renamed or merged since. Returns the number of albums changed.
+sub applyAlbumGenres {
+	my ($class, $genreRules, $progress) = @_;
+
+	require Plugins::LibraryOverrides::Genres;
+	my $genres    = 'Plugins::LibraryOverrides::Genres';
+	my $overrides = Plugins::LibraryOverrides::Overrides->albumGenres;
+	my $changed   = 0;
+
+	for my $key (sort keys %$overrides) {
+		my $o = $overrides->{$key};
+		$progress->update($o->{title}) if $progress;
+
+		my @albums  = $class->findAlbums($key, $o->{title}) or next;
+		my $genreId = $genres->genreId($genres->resolveName($o->{toGenre}, $genreRules), 1) or next;
+
+		for my $albumId (@albums) {
+			$changed += $genres->setAlbumGenre($albumId, $genreId);
+		}
+	}
 
 	return $changed;
 }
