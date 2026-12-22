@@ -13,6 +13,10 @@
 # Ramone". Genres: Revolver "Rock & Roll", Abbey Road "Rock and Roll", the
 # Ramones "Punk" / "Punk Rock", Homework "Electronica", Debut "Electronic",
 # Test Album "Soundtrack" (guest track "Punk").
+# Works (genre Classical): "Berlin Phil" - Symphonies has "Symphony No. 5" by
+# "Beethoven" (2 tracks) and "Eine kleine Nachtmusik" by "Mozart"; "Vienna
+# Phil" - Live has "Symphony No. 5" by "Ludwig van Beethoven" and "Encore"
+# (no work, composer "Traditional").
 use strict;
 use warnings;
 
@@ -336,7 +340,7 @@ my $csugg = find_item(qr/^Composer \x{2192} Dee Dee Ramone$/, @aitems);
 ok($csugg, '"Dee Dee Ramone" suggested as composer for "DeeDee Ramone"');
 my ($cconfirm, $cdone) = confirm_and_do($aid, $csugg);
 ok($cconfirm && $cconfirm->{name} eq 'Set composer of "Road to Ruin" to Dee Dee Ramone', 'composer confirm names album and composer');
-ok($cdone && $cdone->{name} =~ /^Override added: every track of "Road to Ruin" now has composer Dee Dee Ramone/, 'composer override reports success');
+ok($cdone && $cdone->{name} =~ /^Override added: "Road to Ruin" now has composer Dee Dee Ramone/, 'composer override reports success');
 ok(track('I Wanna Be Sedated')->{composer} eq 'Dee Dee Ramone', 'track composer replaced');
 ok(!has_composer('DeeDee Ramone'), '"DeeDee Ramone" gone from composers');
 
@@ -502,6 +506,55 @@ print "== the app (Material) sees genre overrides\n";
 	ok($result && ($result->{text} // '') =~ /called "Electronic" again/, 'app: genre undo message shown');
 	ok(has_genre('Electronic'), 'app: genre rename undone');
 }
+
+print "== work override: composer\n";
+sub works_list { join('; ', sort map { "$_->{work} by $_->{composer}" } @{ lms('works', 0, 100)->{works_loop} || [] }) }
+
+ok(works_list() =~ /Symphony No\. 5 by Beethoven/ && works_list() =~ /Symphony No\. 5 by Ludwig van Beethoven/,
+	'starting point: "Symphony No. 5" is two works, one per spelling (got: ' . works_list() . ')');
+($aid, @aitems) = album_menu('Symphonies');
+my $wmenu = find_item(qr/^Composer of "Symphony No\. 5" \(Beethoven\)\x{2026}$/, @aitems);
+ok($wmenu && find_item(qr/^Composer of "Eine kleine Nachtmusik" \(Mozart\)/, @aitems), 'album menu has one "Composer of" submenu per work');
+ok(!find_item(qr/^Composer \x{2192}|^Composer of the other tracks/, @aitems), 'no album-level composer items when every track is in a work');
+my @witems = menu($aid, $wmenu->{id});
+my $wsearch = find_item(qr/^Composer \x{2192} \x{2026} \(search/, @witems);
+my $wpick = find_item(qr/^Ludwig van Beethoven$/, menu($aid, $wsearch->{id}, 'search:beethoven'));
+ok($wpick, 'work composer search finds "Ludwig van Beethoven"');
+my ($wconfirm) = menu($aid, $wpick->{id});
+ok($wconfirm && $wconfirm->{name} eq 'Set composer of "Symphony No. 5" to Ludwig van Beethoven, on every album with this work', 'work confirm says it applies to every album');
+my ($wdone) = menu($aid, $wconfirm->{id});
+ok($wdone && $wdone->{name} =~ /^Override added: "Symphony No\. 5" now has composer Ludwig van Beethoven, on every album/, 'work override reports success');
+ok(track('Allegro con brio')->{composer} eq 'Ludwig van Beethoven' && track('Andante con moto')->{composer} eq 'Ludwig van Beethoven', "the work's tracks have the new composer");
+ok(track('Romanze')->{composer} eq 'Mozart', 'another work on the same album is untouched');
+ok(works_list() !~ /by Beethoven;|by Beethoven$/ && works_list() =~ /Symphony No\. 5 by Ludwig van Beethoven/, 'one "Symphony No. 5" by Ludwig van Beethoven (got: ' . works_list() . ')');
+ok(!has_composer('Beethoven'), '"Beethoven" gone from composers');
+
+# Album composer override on an album with works: only the tracks outside works
+($aid, @aitems) = album_menu('Live');
+my $other = find_item(qr/^Composer of the other tracks\x{2026}$/, @aitems);
+ok($other && find_item(qr/^Composer of "Symphony No\. 5" \(Ludwig van Beethoven\)/, @aitems), 'mixed album: a work submenu and "Composer of the other tracks…"');
+my $osearch = find_item(qr/^Composer \x{2192} \x{2026} \(search/, menu($aid, $other->{id}));
+my $onew = find_item(qr/^New composer "Anonymous"$/, menu($aid, $osearch->{id}, 'search:Anonymous'));
+($cconfirm) = menu($aid, $onew->{id});
+menu($aid, $cconfirm->{id});
+ok(track('Encore')->{composer} eq 'Anonymous', 'album composer override sets the track outside works');
+ok(track('Allegro')->{composer} eq 'Ludwig van Beethoven', 'album composer override leaves the work track alone');
+
+lms('wipecache');
+wait_scan();
+ok(track('Allegro con brio')->{composer} eq 'Ludwig van Beethoven' && track('Encore')->{composer} eq 'Anonymous', 'work and album composer overrides survive clear library & rescan');
+ok(works_list() !~ /by Beethoven;|by Beethoven$/, 'still one "Symphony No. 5" after rescan (got: ' . works_list() . ')');
+my $settings3 = $http->get("http://localhost:$port/plugins/LibraryOverrides/settings/basic.html");
+ok($settings3->{content} =~ /Work overrides/ && index($settings3->{content}, "Composer: Beethoven \xe2\x86\x92 Ludwig van Beethoven") >= 0, 'settings page lists the work override');
+
+($aid, @aitems) = album_menu('Symphonies');
+$wmenu = find_item(qr/^Composer of "Symphony No\. 5" \(Ludwig van Beethoven\)/, @aitems);
+my $wremove = find_item(qr/^Remove override: composer/, menu($aid, $wmenu->{id}));
+ok($wremove && $wremove->{name} eq 'Remove override: composer (back to Beethoven)', 'work submenu offers to remove the override');
+($wdone) = menu($aid, $wremove->{id});
+ok($wdone && $wdone->{name} =~ /^Override removed: "Symphony No\. 5" has composer Beethoven again/, 'work override removal reports success');
+ok(track('Allegro con brio')->{composer} eq 'Beethoven' && track('Allegro')->{composer} eq 'Ludwig van Beethoven', 'each album has its own composer again');
+ok(works_list() =~ /Symphony No\. 5 by Beethoven/ && works_list() =~ /Symphony No\. 5 by Ludwig van Beethoven/, 'two works again (got: ' . works_list() . ')');
 
 print "== library-wide override: ignore artist sort tags\n";
 # textkey is the first letter of the artist's sort name (the A-Z jump bar)

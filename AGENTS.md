@@ -12,9 +12,10 @@ every scan. See README.md for the user view, including why overrides are needed.
 | `plugin/Plugin.pm` | Server: "Library overrides…" in album, artist and genre info menus (suggestions, search, confirm, remove), add/remove overrides, re-apply on `rescan done`, `libraryoverrides items` query (the genre menu for apps) |
 | `plugin/Apply.pm` | Shared: album overrides (stable album keys, SQL for move/snapshot/restore), `applyAll` (all levels), `hideIfEmpty`, `resetSortNames` |
 | `plugin/Artists.pm` | Shared: artist overrides (rename / merge), `applyOverride`, `merge` (re-points every reference, then deletes), snapshot/undo |
-| `plugin/Composers.pm` | Shared: album composer overrides (replace role 2 on the album and its tracks), snapshot/restore |
+| `plugin/Composers.pm` | Shared: album composer overrides (replace role 2 on the album's tracks outside works), `syncAlbums` (album composer rows from its tracks), snapshot/restore |
+| `plugin/Works.pm` | Shared: work composer overrides (LMS 9 `works`): move a work to another composer everywhere, merging same-title works; snapshot/undo |
 | `plugin/Genres.pm` | Shared: album genre overrides (replace `genre_track` rows), genre overrides (rename / merge), snapshot/undo, deletes emptied genres |
-| `plugin/Overrides.pm` | Shared: prefs storage (`plugin.libraryoverrides`: `albumOverrides`, `composerOverrides` and `albumGenreOverrides` keyed by album key, `artistOverrides` keyed by `artist:<name>`, `genreOverrides` keyed by `genre:<name>`, `ignoreSortTags`). Only the server writes, and flushes at once |
+| `plugin/Overrides.pm` | Shared: prefs storage (`plugin.libraryoverrides`: `albumOverrides`, `composerOverrides` and `albumGenreOverrides` keyed by album key, `workOverrides` keyed by `Works::key` (md5 of titlesearch + original composer), `artistOverrides` keyed by `artist:<name>`, `genreOverrides` keyed by `genre:<name>`, `ignoreSortTags`). Only the server writes, and flushes at once |
 | `plugin/Importer.pm` | Scanner: post-scan importer (weight 95) that calls `applyAll` |
 | `plugin/Settings.pm` | Settings page: why, album (all kinds), artist and genre override tables with Remove, library-wide setting, re-apply |
 | `t/smoke.pl` | End-to-end test of every override level, wipe+rescan, online `extid` albums, Material-style (`menu:1`) requests, settings page |
@@ -27,7 +28,12 @@ Invariants:
 - It only touches roles ARTIST/ALBUMARTIST/TRACKARTIST (1/5/6), and only rows of the
   album's current album artist(s). `Composers::apply` only touches role COMPOSER (2).
   `Composers::apply` and `Genres::setAlbumGenre` are idempotent too.
-- `applyAll` order: artist, genre, album artist, composer, album genre, library-wide. An
+- `applyAll` order: artist, genre, work composer, album artist, album composer, album genre,
+  library-wide. Album composer overrides only touch tracks with `work IS NULL`
+  (`Works::noWorkSql`); work overrides only touch tracks in the work.
+- LMS files a work by `titlesearch` + composer id (`Slim::Schema::_createWork`, first
+  COMPOSER), and only for tracks in "my classical genres" by default. The `works` query
+  lists a work only if its tracks credit the work's composer, so keep both in step. An
   album artist's or composer's target name is resolved through the artist overrides
   (`Artists::resolveName`), an album genre through the genre overrides (`Genres::resolveName`).
 - LMS files tracks under a genre by `namesearch` (case and accents ignored, and "&" and

@@ -26,6 +26,7 @@ use Plugins::LibraryOverrides::Apply;
 use Plugins::LibraryOverrides::Artists;
 use Plugins::LibraryOverrides::Composers;
 use Plugins::LibraryOverrides::Genres;
+use Plugins::LibraryOverrides::Works;
 use Plugins::LibraryOverrides::Overrides;
 
 my $log = Slim::Utils::Log->addLogCategory({
@@ -110,7 +111,7 @@ sub albumInfoMenu {
 		passthrough => [{ album_id => $albumId }],
 	};
 
-	push @items, _composerItems($client, $albumId, $key), _albumGenreItems($client, $albumId, $key);
+	push @items, _workItems($client, $albumId), _composerItems($client, $albumId, $key), _albumGenreItems($client, $albumId, $key);
 
 	return {
 		name  => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_MENU'),
@@ -516,12 +517,179 @@ sub _libraryChanged {
 	Slim::Control::Request::notifyFromArray(undef, ['rescan', 'libraryoverrides']);
 }
 
-# Composer items of an album's "Library overrides…" menu.
+# One "Composer of "<work>"…" submenu per work on the album (LMS 9).
+sub _workItems {
+	my ($client, $albumId) = @_;
+
+	return map {
+		my ($workId, $title, $composerId, $composer) = @$_;
+		{
+			name  => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_WORK_MENU', _show($title), _show($composer // '')),
+			type  => 'link',
+			items => [ _workComposerItems($client, $workId) ],
+		};
+	} Plugins::LibraryOverrides::Works->albumWorks($albumId);
+}
+
+# Work overrides that lead to this work as it is now.
+sub _workRules {
+	my ($workId) = @_;
+
+	my (undef, $ts, undef, $composer) = Plugins::LibraryOverrides::Works->info($workId);
+	return unless defined $composer;
+
+	my $rules  = Plugins::LibraryOverrides::Overrides->works;
+	my $artist = Plugins::LibraryOverrides::Overrides->artists;
+
+	return map { [ $_, $rules->{$_} ] }
+		sort { $rules->{$a}{created} <=> $rules->{$b}{created} }
+		grep { $rules->{$_}{titlesearch} eq $ts && Plugins::LibraryOverrides::Artists->resolveName($rules->{$_}{toName}, $artist) eq $composer }
+		keys %$rules;
+}
+
+sub _workComposerItems {
+	my ($client, $workId) = @_;
+	my @items;
+
+	my (undef, undef, $composerId) = Plugins::LibraryOverrides::Works->info($workId);
+
+	for (_workRules($workId)) {
+		my ($key, $rule) = @$_;
+		push @items, {
+			name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_REMOVE_WORK_COMPOSER', _show($rule->{fromComposer})),
+			type        => 'link',
+			url         => \&removeWorkOverrideItem,
+			passthrough => [{ key => $key }],
+		};
+	}
+
+	for my $suggestion ( $composerId ? _similarArtists({ $composerId => 1 }, 2) : () ) {
+		push @items, {
+			name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_COMPOSER_TO', _show($suggestion->{name})),
+			type        => 'link',
+			url         => \&confirmWorkComposer,
+			passthrough => [{ work_id => $workId, contributor_id => $suggestion->{id} }],
+		};
+	}
+
+	push @items, {
+		name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_COMPOSER_SEARCH'),
+		type        => 'search',
+		url         => \&searchComposers,
+		passthrough => [{ work_id => $workId }],
+	};
+
+	return @items;
+}
+
+sub confirmWorkComposer {
+	my ( $client, $cb, $args, $pt ) = @_;
+
+	my ($title) = Plugins::LibraryOverrides::Works->info($pt->{work_id});
+	my $to = $pt->{contributor_id} ? Plugins::LibraryOverrides::Apply->contributorName($pt->{contributor_id}) : $pt->{new_name};
+
+	$cb->({ items => [{
+		name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_CONFIRM_WORK_COMPOSER', _show($title), _show($to)),
+		type        => 'link',
+		url         => \&doWorkComposer,
+		passthrough => [$pt],
+		nextWindow  => 'refresh',
+	}] });
+}
+
+sub doWorkComposer {
+	my ( $client, $cb, $args, $pt ) = @_;
+	_result($cb, $client, "Setting composer of work $pt->{work_id}",
+		sub { __PACKAGE__->setWorkComposer($pt->{work_id}, $pt->{contributor_id}, $pt->{new_name}, $client) });
+}
+
+sub removeWorkOverrideItem {
+	my ( $client, $cb, $args, $pt ) = @_;
+	_result($cb, $client, "Removing work override $pt->{key}", sub { __PACKAGE__->removeWorkOverride($pt->{key}, $client) });
+}
+
+# Give a work another composer, on every album it's on: contributor $toId, or
+# a new or existing one called $newName. Stores the override and applies it.
+sub setWorkComposer {
+	my ( $class, $workId, $toId, $newName, $client ) = @_;
+
+	my $apply = 'Plugins::LibraryOverrides::Apply';
+	my $works = 'Plugins::LibraryOverrides::Works';
+	die "this Lyrion version has no works\n" unless $works->hasWorks;
+
+	my ($title, $ts, $composerId, $composer) = $works->info($workId);
+	die "unknown work $workId\n" unless defined $title && defined $composer;
+
+	$toId ||= $apply->contributorId($newName);
+	my $toName = $toId ? $apply->contributorName($toId) : $newName;
+	die "no composer given\n" unless defined $toName && length $toName;
+
+	my @existing = _workRules($workId);
+
+	# Going back to the original composer is an undo
+	for (@existing) {
+		return $class->removeWorkOverride($_->[0], $client) if $_->[1]{fromComposer} eq $toName;
+	}
+
+	return cstring($client, 'PLUGIN_LIBRARYOVERRIDES_ALREADY_WORK_COMPOSER', _show($title), _show($toName))
+		if $toId && $toId == $composerId && $works->tracksExactly($workId, $toId);
+
+	$toId ||= $apply->contributorId($toName, undef, 1);
+
+	# Re-targeting an overridden work changes its override; otherwise add one
+	my ($key, $rule) = @{ $existing[0] || [] };
+	if ($rule) {
+		$rule->{toName} = $toName;
+		$rule->{toMbid} = $apply->contributorMbid($toId);
+	}
+	else {
+		$key  = $works->key($ts, $composer);
+		$rule = {
+			title        => $title,
+			titlesearch  => $ts,
+			fromComposer => $composer,
+			toName       => $toName,
+			toMbid       => $apply->contributorMbid($toId),
+			created      => time(),
+			undo         => $works->snapshot($workId),
+		};
+	}
+
+	Plugins::LibraryOverrides::Overrides->setWork($key, $rule);
+	$works->applyOverride($rule, Plugins::LibraryOverrides::Overrides->artists);
+	_libraryChanged();
+
+	main::INFOLOG && $log->is_info && $log->info("Set composer of work '$title' ('$rule->{fromComposer}') to '$toName'");
+
+	return cstring($client, 'PLUGIN_LIBRARYOVERRIDES_ADDED_WORK_COMPOSER', _show($title), _show($toName));
+}
+
+sub removeWorkOverride {
+	my ( $class, $key, $client ) = @_;
+
+	my $rule = Plugins::LibraryOverrides::Overrides->removeWork($key)
+		or return cstring($client, 'PLUGIN_LIBRARYOVERRIDES_NO_OVERRIDE');
+
+	Plugins::LibraryOverrides::Works->undo($rule);
+	# An original composer that has since been renamed or merged follows its override
+	Plugins::LibraryOverrides::Artists->applyOverride($_) for values %{ Plugins::LibraryOverrides::Overrides->artists };
+	_libraryChanged();
+
+	main::INFOLOG && $log->is_info && $log->info("Removed work override for '$rule->{title}' ('$rule->{fromComposer}' -> '$rule->{toName}')");
+
+	return cstring($client, 'PLUGIN_LIBRARYOVERRIDES_REMOVED_WORK_COMPOSER', _show($rule->{title}), _show($rule->{fromComposer}));
+}
+
+# Composer items of an album's "Library overrides…" menu, for its tracks
+# outside works. None if every track is part of a work.
 sub _composerItems {
 	my ($client, $albumId, $key) = @_;
 	my @items;
 
-	if (my $o = Plugins::LibraryOverrides::Overrides->getComposer($key)) {
+	my $o = Plugins::LibraryOverrides::Overrides->getComposer($key);
+	return () unless $o || Plugins::LibraryOverrides::Composers->trackCount($albumId);
+
+	if ($o) {
 		push @items, {
 			name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_REMOVE_COMPOSER', _list($client, $o->{fromNames}, 'PLUGIN_LIBRARYOVERRIDES_NO_COMPOSER')),
 			type        => 'link',
@@ -546,6 +714,15 @@ sub _composerItems {
 		url         => \&searchComposers,
 		passthrough => [{ album_id => $albumId }],
 	};
+
+	# Next to "Composer of <work>…" submenus, group these the same way
+	if (Plugins::LibraryOverrides::Works->albumWorks($albumId)) {
+		return {
+			name  => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_OTHER_TRACKS_MENU'),
+			type  => 'link',
+			items => \@items,
+		};
+	}
 
 	return @items;
 }
@@ -607,19 +784,23 @@ sub searchComposers {
 		LIMIT ?
 	}, undef, '%' . $search . '%', MAX_RESULTS) : [];
 
+	# For an album's tracks outside works, or for a work
+	my $confirm = $pt->{work_id} ? \&confirmWorkComposer : \&confirmComposer;
+	my %for     = $pt->{work_id} ? (work_id => $pt->{work_id}) : (album_id => $pt->{album_id});
+
 	my @items = map { {
 		name        => _show($_->[1]),
 		type        => 'link',
-		url         => \&confirmComposer,
-		passthrough => [{ album_id => $pt->{album_id}, contributor_id => $_->[0] }],
+		url         => $confirm,
+		passthrough => [{ %for, contributor_id => $_->[0] }],
 	} } @$rows;
 
 	if (length $term && !grep { $_->[2] eq $search } @$rows) {
 		push @items, {
 			name        => cstring($client, 'PLUGIN_LIBRARYOVERRIDES_NEW_COMPOSER', _show($term)),
 			type        => 'link',
-			url         => \&confirmComposer,
-			passthrough => [{ album_id => $pt->{album_id}, new_name => $term }],
+			url         => $confirm,
+			passthrough => [{ %for, new_name => $term }],
 		};
 	}
 
